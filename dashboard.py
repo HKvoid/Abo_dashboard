@@ -26,7 +26,8 @@ load_dotenv()
 
 DATABASE_URL     = os.getenv("DATABASE_URL", "")
 DASHBOARD_SECRET = os.getenv("DASHBOARD_SECRET", "")
-BOT_TOKEN        = os.getenv("BOT_TOKEN") or os.getenv("DISCORD_TOKEN", "")
+BOT_TOKEN        = (os.getenv("BOT_TOKEN") or os.getenv("DISCORD_TOKEN", "")).strip().strip('"\'')
+if BOT_TOKEN.lower().startswith("bot "): BOT_TOKEN = BOT_TOKEN[4:].strip()
 PORT             = int(os.getenv("PORT", "10000"))
 MAX_IMAGE_BYTES  = 5 * 1024 * 1024
 
@@ -490,6 +491,7 @@ def get_guild_roles(guild_id):
         async with aiohttp.ClientSession() as session:
             async with session.get(url, headers=headers) as resp:
                 if resp.status != 200:
+                    print(f"[Abo Dashboard] Discord roles {resp.status}: {(await resp.text())[:200]}", flush=True)
                     return None, resp.status
                 data = await resp.json()
                 return data, None

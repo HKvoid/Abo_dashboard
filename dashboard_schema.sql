@@ -269,7 +269,7 @@ CREATE TABLE IF NOT EXISTS autorole_panels (
     guild_id BIGINT NOT NULL,
     name TEXT NOT NULL,
     title TEXT NOT NULL,
-    description TEXT NOT NULL DEFAULT '',
+    description TEXT NOT NULL DEFAULT 'Haz clic en un botón para obtener o quitar un rol.',
     color INTEGER NOT NULL DEFAULT 5793266,
     image_url TEXT NOT NULL DEFAULT '',
     channel_id BIGINT,
@@ -288,5 +288,6 @@ CREATE TABLE IF NOT EXISTS autorole_buttons (
     style TEXT NOT NULL DEFAULT 'secondary',
     position INTEGER NOT NULL DEFAULT 0
 );
+ALTER TABLE autorole_panels ADD COLUMN IF NOT EXISTS published_at TIMESTAMPTZ;
 CREATE INDEX IF NOT EXISTS idx_autorole_panels_guild ON autorole_panels (guild_id);
 CREATE INDEX IF NOT EXISTS idx_autorole_buttons_panel ON autorole_buttons (panel_id, position);
