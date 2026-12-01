@@ -9,6 +9,7 @@ import threading
 import io
 import json
 import asyncpg
+import aiohttp
 from PIL import Image, UnidentifiedImageError
 
 from flask import Flask, jsonify, request, send_from_directory, Response
@@ -471,6 +472,38 @@ def delete_ticket_panel_image(guild_id, panel_id):
     run_async(_delete())
     return jsonify({"ok": True})
 
+
+
+# ── Roles de Discord ───────────────────────────────────────────────────────────
+
+@app.get("/api/roles/<int:guild_id>")
+@require_auth
+def get_guild_roles(guild_id):
+    """Devuelve la lista de roles del servidor consultando la API de Discord."""
+    async def _fetch_roles():
+        headers = {"Authorization": f"Bot {BOT_TOKEN}"}
+        url = f"https://discord.com/api/v10/guilds/{guild_id}/roles"
+        async with aiohttp.ClientSession() as session:
+            async with session.get(url, headers=headers) as resp:
+                if resp.status != 200:
+                    return None, resp.status
+                data = await resp.json()
+                return data, None
+
+    roles, error = run_async(_fetch_roles())
+    if error:
+        return jsonify({"error": f"Discord devolvió {error}"}), 502
+    if roles is None:
+        return jsonify({"error": "No se pudieron cargar los roles"}), 502
+
+    # Filtrar @everyone y roles de bots, ordenar por posición desc
+    filtered = [
+        {"id": r["id"], "name": r["name"], "color": r["color"], "position": r["position"]}
+        for r in roles
+        if r["name"] != "@everyone" and not r.get("managed", False)
+    ]
+    filtered.sort(key=lambda r: r["position"], reverse=True)
+    return jsonify({"roles": filtered})
 
 
 # ── Autoroles ─────────────────────────────────────────────────────────────────
