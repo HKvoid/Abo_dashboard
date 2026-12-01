@@ -262,3 +262,31 @@ CREATE TABLE IF NOT EXISTS card_evolutions (
 ALTER TABLE card_evolutions DROP COLUMN IF EXISTS evolved_slug;
 ALTER TABLE card_evolutions ADD COLUMN IF NOT EXISTS stat_boost_pct INTEGER NOT NULL DEFAULT 25;
 ALTER TABLE card_evolutions ADD COLUMN IF NOT EXISTS max_level INTEGER NOT NULL DEFAULT 5;
+
+-- Autoroles (paneles con botones de rol)
+CREATE TABLE IF NOT EXISTS autorole_panels (
+    id BIGSERIAL PRIMARY KEY,
+    guild_id BIGINT NOT NULL,
+    name TEXT NOT NULL,
+    title TEXT NOT NULL,
+    description TEXT NOT NULL DEFAULT '',
+    color INTEGER NOT NULL DEFAULT 5793266,
+    image_url TEXT NOT NULL DEFAULT '',
+    channel_id BIGINT,
+    message_id BIGINT,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    UNIQUE (guild_id, name)
+);
+CREATE TABLE IF NOT EXISTS autorole_buttons (
+    id BIGSERIAL PRIMARY KEY,
+    panel_id BIGINT NOT NULL REFERENCES autorole_panels(id) ON DELETE CASCADE,
+    guild_id BIGINT NOT NULL,
+    role_id BIGINT NOT NULL,
+    label TEXT NOT NULL,
+    emoji TEXT NOT NULL DEFAULT '',
+    style TEXT NOT NULL DEFAULT 'secondary',
+    position INTEGER NOT NULL DEFAULT 0
+);
+CREATE INDEX IF NOT EXISTS idx_autorole_panels_guild ON autorole_panels (guild_id);
+CREATE INDEX IF NOT EXISTS idx_autorole_buttons_panel ON autorole_buttons (panel_id, position);

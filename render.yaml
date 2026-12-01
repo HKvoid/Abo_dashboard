@@ -10,5 +10,7 @@ services:
         sync: false
       - key: DASHBOARD_SECRET
         sync: false
+      - key: BOT_TOKEN
+        sync: false
       - key: PUBLIC_BASE_URL
         sync: false

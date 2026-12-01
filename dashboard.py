@@ -26,6 +26,7 @@ load_dotenv()
 
 DATABASE_URL     = os.getenv("DATABASE_URL", "")
 DASHBOARD_SECRET = os.getenv("DASHBOARD_SECRET", "")
+BOT_TOKEN        = os.getenv("BOT_TOKEN") or os.getenv("DISCORD_TOKEN", "")
 PORT             = int(os.getenv("PORT", "10000"))
 MAX_IMAGE_BYTES  = 5 * 1024 * 1024
 
@@ -480,6 +481,9 @@ def delete_ticket_panel_image(guild_id, panel_id):
 @require_auth
 def get_guild_roles(guild_id):
     """Devuelve la lista de roles del servidor consultando la API de Discord."""
+    if not BOT_TOKEN:
+        return jsonify({"error": "Falta la variable BOT_TOKEN en Render"}), 500
+
     async def _fetch_roles():
         headers = {"Authorization": f"Bot {BOT_TOKEN}"}
         url = f"https://discord.com/api/v10/guilds/{guild_id}/roles"
