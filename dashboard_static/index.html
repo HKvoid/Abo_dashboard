@@ -892,6 +892,24 @@ function updateTicketPreview(){
 
 // ── Autoroles ─────────────────────────────────────────────────────────────────
 let arPanels = [];
+let arRoles  = [];   // cache de roles del servidor
+
+function loadArRoles(){
+  return apiFetch('/api/roles/'+GUILD).then(data=>{
+    arRoles = data.roles || [];
+  }).catch(()=>{ arRoles = []; });
+}
+
+function buildRoleOptions(selectedId){
+  if(!arRoles.length) return `<option value="${selectedId||''}">${selectedId ? '#'+selectedId : '— Cargando roles… —'}</option>`;
+  const opts = arRoles.map(r=>{
+    const hex = r.color ? '#'+r.color.toString(16).padStart(6,'0') : '#99aab5';
+    const sel = String(r.id)===String(selectedId) ? 'selected' : '';
+    return `<option value="${r.id}" data-color="${hex}" ${sel}>${esc(r.name)}</option>`;
+  });
+  return `<option value="">— Elige un rol —</option>` + opts.join('');
+}
+
 let arEditingId = null;
 
 const AR_STYLES = {
@@ -902,6 +920,7 @@ const AR_STYLES = {
 };
 
 function loadAutoroles(){
+  loadArRoles().then(()=>{
   apiFetch('/api/autoroles/'+GUILD).then(data=>{
     arPanels = data.panels || [];
     renderArPanelSelect();
@@ -909,6 +928,7 @@ function loadAutoroles(){
     if(arPanels.length) selectAutorolePanel();
     else newAutorolePanel(false);
   }).catch(()=>toast('No se pudieron cargar los autoroles','error'));
+  }); // loadArRoles
 }
 
 function renderArPanelSelect(){
@@ -984,9 +1004,9 @@ function deleteAutorolePanel(){
 function renderArButtons(buttons){
   const list = document.getElementById('ar-buttons-list');
   list.innerHTML = buttons.map((b,i)=>`
-    <div class="ticket-button-row" style="grid-template-columns:60px 120px 1fr 36px 36px">
+    <div class="ticket-button-row" style="grid-template-columns:60px 1fr 1fr 90px 36px">
       <input class="ar-emoji" type="text" maxlength="8" value="${esc(b.emoji||'')}" placeholder="🏷️" oninput="updateAutorolePreview()" aria-label="Emoji">
-      <input class="ar-role-id" type="text" maxlength="20" value="${esc(b.role_id||'')}" placeholder="Role ID" aria-label="Role ID">
+      <select class="ar-role-id" aria-label="Rol" onchange="updateAutorolePreview()">${buildRoleOptions(b.role_id)}</select>
       <input class="ar-label" type="text" maxlength="40" value="${esc(b.label||'')}" placeholder="Texto del botón" oninput="updateAutorolePreview()" aria-label="Label">
       <select class="ar-style" onchange="updateAutorolePreview()" aria-label="Estilo">
         ${Object.entries(AR_STYLES).map(([v,o])=>`<option value="${v}" ${b.style===v?'selected':''}>${o.label}</option>`).join('')}
