@@ -166,108 +166,6 @@ def delete_setting(guild_id, key):
     return jsonify({"ok": True})
 
 
-# ── Imágenes de bienvenida/despedida ──────────────────────────────────────────
-_IMAGE_TYPES = {
-    "image/png": lambda b: b.startswith(b"\x89PNG\r\n\x1a\n"),
-    "image/jpeg": lambda b: b.startswith(b"\xff\xd8\xff"),
-    "image/gif": lambda b: b.startswith((b"GIF87a", b"GIF89a")),
-    "image/webp": lambda b: len(b) >= 12 and b[:4] == b"RIFF" and b[8:12] == b"WEBP",
-}
-_GREETING_KINDS = {"welcome", "leave"}
-
-
-def _public_base_url():
-    return (os.getenv("PUBLIC_BASE_URL") or os.getenv("RENDER_EXTERNAL_URL") or request.url_root).rstrip("/")
-
-
-@app.post("/api/uploads/<int:guild_id>/<kind>")
-@require_auth
-def upload_greeting_image(guild_id, kind):
-    if kind not in _GREETING_KINDS:
-        return jsonify({"error": "Tipo de imagen no válido"}), 400
-    image = request.files.get("image")
-    if not image or not image.filename:
-        return jsonify({"error": "Selecciona una imagen"}), 400
-    mime = (image.mimetype or "").lower()
-    validator = _IMAGE_TYPES.get(mime)
-    if not validator:
-        return jsonify({"error": "Formato no compatible. Usa PNG, JPG, GIF o WebP"}), 415
-    raw = image.stream.read(MAX_IMAGE_BYTES + 1)
-    if not raw:
-        return jsonify({"error": "El archivo está vacío"}), 400
-    if len(raw) > MAX_IMAGE_BYTES:
-        return jsonify({"error": "La imagen supera el límite de 5 MB"}), 413
-    if not validator(raw):
-        return jsonify({"error": "El contenido no coincide con el formato de imagen"}), 415
-    try:
-        with Image.open(io.BytesIO(raw)) as decoded:
-            expected_format = {"image/png": "PNG", "image/jpeg": "JPEG", "image/gif": "GIF", "image/webp": "WEBP"}[mime]
-            if decoded.format != expected_format or decoded.width * decoded.height > 40_000_000:
-                return jsonify({"error": "La imagen no es válida o tiene dimensiones demasiado grandes"}), 415
-            decoded.verify()
-    except (UnidentifiedImageError, OSError, Image.DecompressionBombError, Image.DecompressionBombWarning):
-        return jsonify({"error": "No se pudo validar el archivo como imagen"}), 415
-    url = f"{_public_base_url()}/api/uploads/{guild_id}/{kind}"
-
-    async def _store():
-        async with _pool.acquire() as conn:
-            await conn.execute("""CREATE TABLE IF NOT EXISTS dashboard_uploads (
-                guild_id BIGINT NOT NULL,
-                kind TEXT NOT NULL,
-                mime_type TEXT NOT NULL,
-                file_data BYTEA NOT NULL,
-                updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-                PRIMARY KEY (guild_id, kind)
-            )""")
-            await conn.execute("""INSERT INTO dashboard_uploads (guild_id, kind, mime_type, file_data)
-                VALUES ($1, $2, $3, $4)
-                ON CONFLICT (guild_id, kind) DO UPDATE SET
-                mime_type=EXCLUDED.mime_type, file_data=EXCLUDED.file_data, updated_at=NOW()""",
-                guild_id, kind, mime, raw)
-            await conn.execute("""INSERT INTO guild_settings (guild_id, setting_key, setting_value)
-                VALUES ($1, $2, $3)
-                ON CONFLICT (guild_id, setting_key) DO UPDATE SET
-                setting_value=EXCLUDED.setting_value, updated_at=NOW()""",
-                guild_id, f"{kind}_image_url", url)
-        return True
-
-    run_async(_store())
-    return jsonify({"ok": True, "url": url, "mime_type": mime, "size": len(raw)})
-
-
-@app.get("/api/uploads/<int:guild_id>/<kind>")
-def get_greeting_image(guild_id, kind):
-    if kind not in _GREETING_KINDS:
-        return jsonify({"error": "Imagen no encontrada"}), 404
-    row = run_async(_fetchrow(
-        "SELECT mime_type, file_data FROM dashboard_uploads WHERE guild_id=$1 AND kind=$2",
-        guild_id, kind))
-    if not row:
-        return jsonify({"error": "Imagen no encontrada"}), 404
-    return Response(bytes(row["file_data"]), mimetype=row["mime_type"],
-                    headers={"Cache-Control": "public, max-age=3600", "X-Content-Type-Options": "nosniff"})
-
-
-@app.delete("/api/uploads/<int:guild_id>/<kind>")
-@require_auth
-def delete_greeting_image(guild_id, kind):
-    if kind not in _GREETING_KINDS:
-        return jsonify({"error": "Tipo de imagen no válido"}), 400
-    async def _delete():
-        async with _pool.acquire() as conn:
-            await conn.execute("DELETE FROM dashboard_uploads WHERE guild_id=$1 AND kind=$2", guild_id, kind)
-            await conn.execute("""INSERT INTO guild_settings (guild_id, setting_key, setting_value)
-                VALUES ($1, $2, '')
-                ON CONFLICT (guild_id, setting_key) DO UPDATE SET
-                setting_value='', updated_at=NOW()""", guild_id, f"{kind}_image_url")
-    run_async(_delete())
-    return jsonify({"ok": True})
-
-
-@app.errorhandler(413)
-def request_too_large(_error):
-    return jsonify({"error": "La imagen supera el límite de 5 MB"}), 413
-
 
 # ── Warns ─────────────────────────────────────────────────────────────────────
 @app.get("/api/warns/<int:guild_id>")
@@ -573,250 +471,202 @@ def delete_ticket_panel_image(guild_id, panel_id):
     run_async(_delete())
     return jsonify({"ok": True})
 
-# ── Abo Cards ─────────────────────────────────────────────────────────────────
-_CARD_RARITIES = {"Común", "Rara", "Épica", "Legendaria"}
-_CARD_SLUG_RE = __import__("re").compile(r"^[a-z0-9][a-z0-9_-]{1,39}$")
 
 
-def _card_image_from_request(required=False):
-    image = request.files.get("image")
-    if not image or not image.filename:
-        if required:
-            raise ValueError("Selecciona una imagen para la carta")
-        return None
-    mime = (image.mimetype or "").lower()
-    validator = _IMAGE_TYPES.get(mime)
-    if not validator:
-        raise ValueError("Formato no compatible. Usa PNG, JPG, GIF o WebP")
-    raw = image.stream.read(MAX_IMAGE_BYTES + 1)
-    if not raw or len(raw) > MAX_IMAGE_BYTES or not validator(raw):
-        raise ValueError("La imagen no es válida o supera el límite de 5 MB")
-    try:
-        with Image.open(io.BytesIO(raw)) as decoded:
-            expected = {"image/png":"PNG", "image/jpeg":"JPEG", "image/gif":"GIF", "image/webp":"WEBP"}[mime]
-            if decoded.format != expected or decoded.width * decoded.height > 40_000_000:
-                raise ValueError("La imagen no es válida o tiene dimensiones demasiado grandes")
-            decoded.verify()
-    except (UnidentifiedImageError, OSError, Image.DecompressionBombError, Image.DecompressionBombWarning) as error:
-        raise ValueError("No se pudo validar la imagen") from error
-    ext = {"image/png":"png", "image/jpeg":"jpg", "image/gif":"gif", "image/webp":"webp"}[mime]
-    return mime, raw, ext
+# ── Autoroles ─────────────────────────────────────────────────────────────────
 
-
-def _card_json(row):
-    data = dict(row)
-    data["has_image"] = bool(data.pop("image_data", None))
-    data["created_at"] = data["created_at"].isoformat() if data.get("created_at") else None
-    return data
-
-
-@app.get("/api/cards/<int:guild_id>")
+@app.get("/api/autoroles/<int:guild_id>")
 @require_auth
-def get_cards(guild_id):
-    rows = run_async(_fetch("""SELECT slug,name,rarity,image_file,drop_weight,base_value,active,emoji_name,emoji_id,image_data,set_slug,description,stats,tags,embed_color,created_at
-                              FROM card_catalog ORDER BY created_at ASC, name ASC"""))
-    return jsonify({"cards": [_card_json(row) for row in rows]})
+def get_autorole_panels(guild_id):
+    rows = run_async(_fetch(
+        """SELECT id, name, title, description, color, image_url, channel_id, message_id,
+                  created_at AT TIME ZONE 'UTC' AS created_at,
+                  updated_at AT TIME ZONE 'UTC' AS updated_at
+           FROM autorole_panels WHERE guild_id=$1 ORDER BY id""", guild_id
+    ))
+    result = []
+    for row in rows:
+        item = dict(row)
+        for key in ("created_at", "updated_at"):
+            if item.get(key): item[key] = item[key].isoformat()
+        # Cargar botones del panel
+        buttons = run_async(_fetch(
+            "SELECT id, role_id, label, emoji, style, position FROM autorole_buttons WHERE panel_id=$1 ORDER BY position",
+            item["id"]
+        ))
+        item["buttons"] = [dict(b) for b in buttons]
+        result.append(item)
+    return jsonify({"panels": result})
 
 
-def _character_fields(form):
-    description = str(form.get("description", "")).strip()[:4000]
-    raw_stats = str(form.get("stats", "{}")).strip() or "{}"
-    try:
-        stats = json.loads(raw_stats)
-    except json.JSONDecodeError as error:
-        raise ValueError("Stats debe ser un JSON válido") from error
-    if not isinstance(stats, dict):
-        raise ValueError("Stats debe ser un objeto JSON de pares nombre/valor")
-    if len(stats) > 30:
-        raise ValueError("Puedes añadir como máximo 30 stats")
-    clean_stats = {str(k).strip()[:80]: str(v).strip()[:300] for k,v in stats.items() if str(k).strip()}
-    # Campos de combate dedicados. Se guardan dentro del JSON para conservar
-    # compatibilidad con las stats personalizadas y facilitar futuras ampliaciones.
-    combat_fields = {
-        "HP": form.get("combat_hp", ""),
-        "ATK": form.get("combat_atk", ""),
-        "DEF": form.get("combat_def", ""),
-        "Speed": form.get("combat_speed", ""),
-        "Clase": form.get("combat_class", ""),
-        "Rol": form.get("combat_role", ""),
-        "Tipo de daño": form.get("damage_type", ""),
-        "Habilidad": form.get("ability_name", ""),
-        "Descripción de habilidad": form.get("ability_description", ""),
-        "Daño de habilidad": form.get("ability_damage", ""),
-        "Costo de energía de habilidad": form.get("ability_energy_cost", ""),
-        "Tipo de daño de habilidad": form.get("ability_damage_type", ""),
-        "Estado de habilidad": form.get("ability_effect", ""),
-        "Duración de efecto de habilidad": form.get("ability_effect_duration", ""),
-        "Probabilidad de efecto de habilidad": form.get("ability_effect_chance", ""),
-        "Habilidad 2": form.get("ability2_name", ""),
-        "Descripción de habilidad 2": form.get("ability2_description", ""),
-        "Daño de habilidad 2": form.get("ability2_damage", ""),
-        "Costo de energía de habilidad 2": form.get("ability2_energy_cost", ""),
-        "Tipo de daño de habilidad 2": form.get("ability2_damage_type", ""),
-        "Estado de habilidad 2": form.get("ability2_effect", ""),
-        "Duración de efecto de habilidad 2": form.get("ability2_effect_duration", ""),
-        "Probabilidad de efecto de habilidad 2": form.get("ability2_effect_chance", ""),
-        "Habilidad 3": form.get("ability3_name", ""),
-        "Descripción de habilidad 3": form.get("ability3_description", ""),
-        "Daño de habilidad 3": form.get("ability3_damage", ""),
-        "Costo de energía de habilidad 3": form.get("ability3_energy_cost", ""),
-        "Tipo de daño de habilidad 3": form.get("ability3_damage_type", ""),
-        "Estado de habilidad 3": form.get("ability3_effect", ""),
-        "Duración de efecto de habilidad 3": form.get("ability3_effect_duration", ""),
-        "Probabilidad de efecto de habilidad 3": form.get("ability3_effect_chance", ""),
-        "Pasiva": form.get("passive_name", ""),
-        "Descripción de pasiva": form.get("passive_description", ""),
-        "Daño de pasiva": form.get("passive_damage", ""),
-        "Tipo de daño de pasiva": form.get("passive_damage_type", ""),
-        "Estado de pasiva": form.get("passive_effect", ""),
-        "Duración de efecto de pasiva": form.get("passive_effect_duration", ""),
-        "Probabilidad de efecto de pasiva": form.get("passive_effect_chance", ""),
-    }
-    for field_key, field_label in (("HP", "HP"), ("ATK", "ATK"), ("DEF", "DEF"), ("Speed", "Speed")):
-        raw_value = str(combat_fields[field_key]).strip()
-        if raw_value:
+@app.post("/api/autoroles/<int:guild_id>")
+@require_auth
+def create_autorole_panel(guild_id):
+    body = request.get_json(force=True) or {}
+    name = str(body.get("name", "")).strip()[:80]
+    title = str(body.get("title", "")).strip()[:100]
+    description = str(body.get("description", "Haz clic en un botón para obtener o quitar un rol.")).strip()[:1000]
+    image_url = str(body.get("image_url", "")).strip()[:1000]
+    color = int(body.get("color", 5793266))
+    buttons = body.get("buttons", [])
+
+    if not name:
+        return jsonify({"error": "El nombre es obligatorio"}), 400
+    if not title:
+        return jsonify({"error": "El título es obligatorio"}), 400
+    if image_url and not image_url.startswith(("http://", "https://")):
+        return jsonify({"error": "La imagen debe ser una URL http(s)://"}), 400
+
+    clean_buttons = []
+    for btn in buttons[:25]:
+        if not isinstance(btn, dict): continue
+        label = str(btn.get("label", "")).strip()[:40]
+        role_id = btn.get("role_id")
+        if label and role_id:
+            style = btn.get("style", "secondary")
+            if style not in {"primary", "secondary", "success", "danger"}: style = "secondary"
+            clean_buttons.append({
+                "role_id": int(role_id),
+                "label": label,
+                "emoji": str(btn.get("emoji", ""))[:8],
+                "style": style,
+            })
+
+    async def _create():
+        async with _pool.acquire() as conn:
             try:
-                numeric_value = int(raw_value)
-            except ValueError as error:
-                raise ValueError(f"{field_label} debe ser un número entero") from error
-            if numeric_value < 0:
-                raise ValueError(f"{field_label} no puede ser negativo")
-            combat_fields[field_key] = str(numeric_value)
-    for field_key, field_label in (
-        ("Costo de energía de habilidad", "El coste de energía de la habilidad 1"),
-        ("Costo de energía de habilidad 2", "El coste de energía de la habilidad 2"),
-        ("Costo de energía de habilidad 3", "El coste de energía de la habilidad 3"),
-    ):
-        raw_value = str(combat_fields[field_key]).strip()
-        if raw_value:
+                row = await conn.fetchrow(
+                    """INSERT INTO autorole_panels (guild_id, name, title, description, color, image_url)
+                       VALUES ($1,$2,$3,$4,$5,$6) RETURNING id""",
+                    guild_id, name, title, description, color, image_url,
+                )
+            except asyncpg.UniqueViolationError:
+                return None, "Ya existe un panel con ese nombre"
+            panel_id = row["id"]
+            for i, btn in enumerate(clean_buttons):
+                await conn.execute(
+                    """INSERT INTO autorole_buttons (panel_id, guild_id, role_id, label, emoji, style, position)
+                       VALUES ($1,$2,$3,$4,$5,$6,$7)""",
+                    panel_id, guild_id, btn["role_id"], btn["label"], btn["emoji"], btn["style"], i,
+                )
+            return panel_id, None
+
+    panel_id, error = run_async(_create())
+    if error:
+        return jsonify({"error": error}), 409
+    return jsonify({"ok": True, "id": panel_id}), 201
+
+
+@app.put("/api/autoroles/<int:guild_id>/<int:panel_id>")
+@require_auth
+def update_autorole_panel(guild_id, panel_id):
+    body = request.get_json(force=True) or {}
+    name = str(body.get("name", "")).strip()[:80]
+    title = str(body.get("title", "")).strip()[:100]
+    description = str(body.get("description", "")).strip()[:1000]
+    image_url = str(body.get("image_url", "")).strip()[:1000]
+    color = int(body.get("color", 5793266))
+    buttons = body.get("buttons", [])
+
+    if not name or not title:
+        return jsonify({"error": "Nombre y título son obligatorios"}), 400
+    if image_url and not image_url.startswith(("http://", "https://")):
+        return jsonify({"error": "La imagen debe ser una URL http(s)://"}), 400
+
+    clean_buttons = []
+    for btn in buttons[:25]:
+        if not isinstance(btn, dict): continue
+        label = str(btn.get("label", "")).strip()[:40]
+        role_id = btn.get("role_id")
+        if label and role_id:
+            style = btn.get("style", "secondary")
+            if style not in {"primary", "secondary", "success", "danger"}: style = "secondary"
+            clean_buttons.append({
+                "role_id": int(role_id),
+                "label": label,
+                "emoji": str(btn.get("emoji", ""))[:8],
+                "style": style,
+            })
+
+    async def _update():
+        async with _pool.acquire() as conn:
             try:
-                numeric_value = int(raw_value)
-            except ValueError as error:
-                raise ValueError(f"{field_label} debe ser un número entero entre 1 y 5") from error
-            if not 1 <= numeric_value <= 5:
-                raise ValueError(f"{field_label} debe estar entre 1 y 5")
-            combat_fields[field_key] = str(numeric_value)
-    for key, value in combat_fields.items():
-        value = str(value).strip()[:500]
-        if value:
-            clean_stats[key] = value
-        else:
-            clean_stats.pop(key, None)
-    tags = [x.strip()[:40] for x in str(form.get("tags", "")).split(",") if x.strip()][:20]
-    try:
-        embed_color = int(str(form.get("embed_color", "5793266")).strip() or "5793266")
-    except ValueError as error:
-        raise ValueError("El color del embed debe ser un número decimal") from error
-    if not 0 <= embed_color <= 16777215:
-        raise ValueError("El color del embed debe estar entre 0 y 16777215")
-    return description, json.dumps(clean_stats, ensure_ascii=False), tags, embed_color
+                result = await conn.execute(
+                    """UPDATE autorole_panels SET name=$1, title=$2, description=$3,
+                       color=$4, image_url=$5, updated_at=NOW()
+                       WHERE id=$6 AND guild_id=$7""",
+                    name, title, description, color, image_url, panel_id, guild_id,
+                )
+            except asyncpg.UniqueViolationError:
+                return "Ya existe un panel con ese nombre"
+            if result.endswith("0"):
+                return "Panel no encontrado"
+            # Reemplazar botones
+            await conn.execute("DELETE FROM autorole_buttons WHERE panel_id=$1", panel_id)
+            for i, btn in enumerate(clean_buttons):
+                await conn.execute(
+                    """INSERT INTO autorole_buttons (panel_id, guild_id, role_id, label, emoji, style, position)
+                       VALUES ($1,$2,$3,$4,$5,$6,$7)""",
+                    panel_id, guild_id, btn["role_id"], btn["label"], btn["emoji"], btn["style"], i,
+                )
+            return None
 
-
-@app.post("/api/cards/<int:guild_id>")
-@require_auth
-def create_card(guild_id):
-    form = request.form
-    slug = form.get("slug", "").strip().lower()
-    name = form.get("name", "").strip()
-    rarity = form.get("rarity", "Común").strip()
-    emoji_name = form.get("emoji_name", "").strip()
-    emoji_id = form.get("emoji_id", "").strip()
-    set_slug = form.get("set_slug", "original").strip().lower() or "original"
-    try:
-        description, stats, tags, embed_color = _character_fields(form)
-        weight = int(form.get("drop_weight", "25"))
-        value = int(form.get("base_value", "100"))
-    except ValueError as error:
-        return jsonify({"error": str(error)}), 400
-    if not _CARD_SLUG_RE.fullmatch(slug): return jsonify({"error": "El slug debe usar minúsculas, números, guion o guion bajo (2–40 caracteres)"}), 400
-    if not name or len(name) > 80: return jsonify({"error": "El nombre es obligatorio y debe tener máximo 80 caracteres"}), 400
-    if rarity not in _CARD_RARITIES or not 1 <= weight <= 10000 or not 1 <= value <= 10_000_000:
-        return jsonify({"error": "Rareza, peso o valor no válidos"}), 400
-    if emoji_id and not emoji_id.isdigit(): return jsonify({"error": "El ID del emoji debe ser numérico"}), 400
-    run_async(_execute("INSERT INTO card_sets (slug,name) VALUES ($1,$2) ON CONFLICT (slug) DO NOTHING", set_slug, set_slug.replace("_", " ").title()))
-    try:
-        uploaded = _card_image_from_request(required=True)
-    except ValueError as error:
-        return jsonify({"error": str(error)}), 400
-    mime, raw, ext = uploaded
-    image_file = f"{slug}.{ext}"
-    try:
-        run_async(_execute("""INSERT INTO card_catalog (slug,name,rarity,image_file,drop_weight,base_value,active,emoji_name,emoji_id,image_mime,image_data,set_slug,description,stats,tags,embed_color)
-                             VALUES ($1,$2,$3,$4,$5,$6,TRUE,$7,$8,$9,$10,$11,$12,$13,$14,$15)""",
-                             slug,name,rarity,image_file,weight,value,emoji_name,emoji_id,mime,raw,set_slug,description,stats,tags,embed_color))
-    except asyncpg.UniqueViolationError:
-        return jsonify({"error": "Ya existe una carta con ese slug"}), 409
-    return jsonify({"ok": True, "slug": slug}), 201
-
-
-@app.put("/api/cards/<int:guild_id>/<slug>")
-@require_auth
-def update_card(guild_id, slug):
-    if not _CARD_SLUG_RE.fullmatch(slug): return jsonify({"error": "Slug inválido"}), 400
-    form = request.form
-    name = form.get("name", "").strip()
-    rarity = form.get("rarity", "Común").strip()
-    emoji_name = form.get("emoji_name", "").strip()
-    emoji_id = form.get("emoji_id", "").strip()
-    set_slug = form.get("set_slug", "original").strip().lower() or "original"
-    run_async(_execute("INSERT INTO card_sets (slug,name) VALUES ($1,$2) ON CONFLICT (slug) DO NOTHING", set_slug, set_slug.replace("_", " ").title()))
-    try:
-        description, stats, tags, embed_color = _character_fields(form)
-        weight = int(form.get("drop_weight", "25")); value = int(form.get("base_value", "100"))
-    except ValueError as error:
-        return jsonify({"error": str(error)}), 400
-    if not name or len(name) > 80 or rarity not in _CARD_RARITIES or not 1 <= weight <= 10000 or not 1 <= value <= 10_000_000:
-        return jsonify({"error": "Datos de carta no válidos"}), 400
-    if emoji_id and not emoji_id.isdigit(): return jsonify({"error": "El ID del emoji debe ser numérico"}), 400
-    try:
-        uploaded = _card_image_from_request(required=False)
-    except ValueError as error:
-        return jsonify({"error": str(error)}), 400
-    if uploaded:
-        mime, raw, ext = uploaded
-        image_file = f"{slug}.{ext}"
-        query = """UPDATE card_catalog SET name=$1,rarity=$2,drop_weight=$3,base_value=$4,emoji_name=$5,emoji_id=$6,image_file=$7,image_mime=$8,image_data=$9,set_slug=$10,description=$11,stats=$12::jsonb,tags=$13,embed_color=$14,active=TRUE WHERE slug=$15"""
-        args = (name,rarity,weight,value,emoji_name,emoji_id,image_file,mime,raw,set_slug,description,stats,tags,embed_color,slug)
-    elif form.get("remove_image") == "1":
-        query = """UPDATE card_catalog SET name=$1,rarity=$2,drop_weight=$3,base_value=$4,emoji_name=$5,emoji_id=$6,image_file=$7,image_mime='',image_data=NULL,set_slug=$8,description=$9,stats=$10::jsonb,tags=$11,embed_color=$12,active=TRUE WHERE slug=$13"""
-        args = (name,rarity,weight,value,emoji_name,emoji_id,f"{slug}.png",set_slug,description,stats,tags,embed_color,slug)
-    else:
-        query = """UPDATE card_catalog SET name=$1,rarity=$2,drop_weight=$3,base_value=$4,emoji_name=$5,emoji_id=$6,set_slug=$7,description=$8,stats=$9::jsonb,tags=$10,embed_color=$11,active=TRUE WHERE slug=$12"""
-        args = (name,rarity,weight,value,emoji_name,emoji_id,set_slug,description,stats,tags,embed_color,slug)
-    updated = run_async(_execute(query, *args))
-    if int(str(updated).split()[-1]) == 0:
-        return jsonify({"error": "Carta no encontrada"}), 404
-    return jsonify({"ok": True, "slug": slug})
-
-
-@app.delete("/api/cards/<int:guild_id>/<slug>")
-@require_auth
-def delete_card(guild_id, slug):
-    result = run_async(_execute("UPDATE card_catalog SET active=FALSE WHERE slug=$1", slug))
-    if int(str(result).split()[-1]) == 0: return jsonify({"error": "Carta no encontrada"}), 404
+    error = run_async(_update())
+    if error == "Panel no encontrado":
+        return jsonify({"error": error}), 404
+    if error:
+        return jsonify({"error": error}), 409
     return jsonify({"ok": True})
 
-_CARD_MESSAGE_KEYS = {"pack_opened", "level_up", "pity_rare", "pity_epic", "set_complete"}
 
-@app.get("/api/card-messages/<int:guild_id>")
+@app.delete("/api/autoroles/<int:guild_id>/<int:panel_id>")
 @require_auth
-def get_card_messages(guild_id):
-    rows = run_async(_fetch("SELECT message_key,title,description,color,updated_at FROM card_message_templates WHERE guild_id=$1 ORDER BY message_key", guild_id))
-    return jsonify({"messages": [{**dict(row), "updated_at": row["updated_at"].isoformat() if row["updated_at"] else None} for row in rows]})
+def delete_autorole_panel(guild_id, panel_id):
+    result = run_async(_execute(
+        "DELETE FROM autorole_panels WHERE id=$1 AND guild_id=$2", panel_id, guild_id
+    ))
+    if result.endswith("0"):
+        return jsonify({"error": "Panel no encontrado"}), 404
+    return jsonify({"ok": True})
 
-@app.put("/api/card-messages/<int:guild_id>/<message_key>")
+
+@app.post("/api/autoroles/<int:guild_id>/<int:panel_id>/buttons")
 @require_auth
-def update_card_message(guild_id, message_key):
-    if message_key not in _CARD_MESSAGE_KEYS:
-        return jsonify({"error": "Mensaje no permitido"}), 400
-    data = request.get_json(silent=True) or {}
-    title, description = str(data.get("title", "")).strip(), str(data.get("description", "")).strip()
-    try: color = int(data.get("color", 5793266))
-    except (TypeError, ValueError): return jsonify({"error": "El color no es válido"}), 400
-    if not title or not description or len(title) > 256 or len(description) > 4000 or not 0 <= color <= 16777215:
-        return jsonify({"error": "Título, descripción o color no válidos"}), 400
-    run_async(_execute("""INSERT INTO card_message_templates (guild_id,message_key,title,description,color,updated_by)
-        VALUES ($1,$2,$3,$4,$5,$6) ON CONFLICT (guild_id,message_key) DO UPDATE SET title=EXCLUDED.title,description=EXCLUDED.description,color=EXCLUDED.color,updated_by=EXCLUDED.updated_by,updated_at=NOW()""", guild_id, message_key, title, description, color, session.get("user_id")))
+def add_autorole_button(guild_id, panel_id):
+    body = request.get_json(force=True) or {}
+    label = str(body.get("label", "")).strip()[:40]
+    role_id = body.get("role_id")
+    if not label or not role_id:
+        return jsonify({"error": "label y role_id son obligatorios"}), 400
+    style = body.get("style", "secondary")
+    if style not in {"primary", "secondary", "success", "danger"}: style = "secondary"
+    emoji = str(body.get("emoji", ""))[:8]
+
+    async def _add():
+        count = await _fetchval("SELECT COUNT(*) FROM autorole_buttons WHERE panel_id=$1", panel_id)
+        if count >= 25:
+            return None, "Máximo 25 botones por panel"
+        row = await _fetchrow(
+            """INSERT INTO autorole_buttons (panel_id, guild_id, role_id, label, emoji, style, position)
+               VALUES ($1,$2,$3,$4,$5,$6,$7) RETURNING id""",
+            panel_id, guild_id, int(role_id), label, emoji, style, int(count),
+        )
+        return row["id"], None
+
+    btn_id, error = run_async(_add())
+    if error:
+        return jsonify({"error": error}), 400
+    return jsonify({"ok": True, "id": btn_id}), 201
+
+
+@app.delete("/api/autoroles/<int:guild_id>/buttons/<int:button_id>")
+@require_auth
+def delete_autorole_button(guild_id, button_id):
+    result = run_async(_execute(
+        "DELETE FROM autorole_buttons WHERE id=$1 AND guild_id=$2", button_id, guild_id
+    ))
+    if result.endswith("0"):
+        return jsonify({"error": "Botón no encontrado"}), 404
     return jsonify({"ok": True})
 
 # ── Stats ─────────────────────────────────────────────────────────────────────
@@ -844,95 +694,6 @@ def clear_user_memory(user_id):
 def clear_all_memory():
     run_async(_execute("DELETE FROM memory"))
     return jsonify({"ok": True})
-
-
-# ── Evoluciones ───────────────────────────────────────────────────────────────
-
-@app.get("/api/evolutions/<int:guild_id>")
-@require_auth
-def get_evolutions(guild_id):
-    rows = run_async(_fetch("""
-        SELECT e.base_slug, e.cost_coins, e.cost_copies, e.stat_boost_pct, e.max_level,
-               b.name AS base_name, b.rarity AS base_rarity
-        FROM card_evolutions e
-        JOIN card_catalog b ON b.slug = e.base_slug
-        ORDER BY b.rarity, b.name
-    """))
-    return jsonify({"evolutions": [dict(r) for r in rows]})
-
-
-@app.post("/api/evolutions/<int:guild_id>")
-@require_auth
-def create_evolution(guild_id):
-    data = request.get_json(silent=True) or {}
-    base_slug = str(data.get("base_slug", "")).strip().lower()
-    try:
-        cost_coins     = int(data.get("cost_coins",     100))
-        cost_copies    = int(data.get("cost_copies",    2))
-        stat_boost_pct = int(data.get("stat_boost_pct", 25))
-        max_level      = int(data.get("max_level",      5))
-    except (TypeError, ValueError):
-        return jsonify({"error": "Los campos numéricos deben ser enteros"}), 400
-    if not base_slug:
-        return jsonify({"error": "base_slug es obligatorio"}), 400
-    if cost_coins < 0 or cost_copies < 1 or not 1 <= stat_boost_pct <= 200 or not 1 <= max_level <= 20:
-        return jsonify({"error": "Valores fuera de rango"}), 400
-    base = run_async(_fetchrow("SELECT slug FROM card_catalog WHERE slug=$1 AND active=TRUE", base_slug))
-    if not base: return jsonify({"error": f"Carta '{base_slug}' no encontrada o archivada"}), 404
-    run_async(_execute("""
-        INSERT INTO card_evolutions (base_slug, cost_coins, cost_copies, stat_boost_pct, max_level)
-        VALUES ($1, $2, $3, $4, $5)
-        ON CONFLICT (base_slug) DO UPDATE SET
-            cost_coins     = EXCLUDED.cost_coins,
-            cost_copies    = EXCLUDED.cost_copies,
-            stat_boost_pct = EXCLUDED.stat_boost_pct,
-            max_level      = EXCLUDED.max_level
-    """, base_slug, cost_coins, cost_copies, stat_boost_pct, max_level))
-    return jsonify({"ok": True}), 201
-
-
-@app.put("/api/evolutions/<int:guild_id>/<base_slug>")
-@require_auth
-def update_evolution(guild_id, base_slug):
-    data = request.get_json(silent=True) or {}
-    try:
-        cost_coins     = int(data.get("cost_coins",     100))
-        cost_copies    = int(data.get("cost_copies",    2))
-        stat_boost_pct = int(data.get("stat_boost_pct", 25))
-        max_level      = int(data.get("max_level",      5))
-    except (TypeError, ValueError):
-        return jsonify({"error": "Los campos numéricos deben ser enteros"}), 400
-    if cost_coins < 0 or cost_copies < 1 or not 1 <= stat_boost_pct <= 200 or not 1 <= max_level <= 20:
-        return jsonify({"error": "Valores fuera de rango"}), 400
-    result = run_async(_execute("""
-        UPDATE card_evolutions SET cost_coins=$1, cost_copies=$2, stat_boost_pct=$3, max_level=$4
-        WHERE base_slug=$5
-    """, cost_coins, cost_copies, stat_boost_pct, max_level, base_slug))
-    if int(str(result).split()[-1]) == 0:
-        return jsonify({"error": "Evolución no encontrada"}), 404
-    return jsonify({"ok": True})
-
-
-@app.delete("/api/evolutions/<int:guild_id>/<base_slug>")
-@require_auth
-def delete_evolution(guild_id, base_slug):
-    result = run_async(_execute("DELETE FROM card_evolutions WHERE base_slug=$1", base_slug))
-    if int(str(result).split()[-1]) == 0:
-        return jsonify({"error": "Evolución no encontrada"}), 404
-    return jsonify({"ok": True})
-
-
-# ── Fusión: reglas (solo lectura, son constantes del bot) ─────────────────────
-
-@app.get("/api/fusion-rules")
-@require_auth
-def get_fusion_rules():
-    """Devuelve las reglas de fusión que usa el bot (Común→Rara→Épica→Legendaria)."""
-    return jsonify({"rules": [
-        {"from_rarity": "Común",      "to_rarity": "Rara",        "copies": 3, "cost": 50},
-        {"from_rarity": "Rara",       "to_rarity": "Épica",       "copies": 3, "cost": 150},
-        {"from_rarity": "Épica",      "to_rarity": "Legendaria",  "copies": 3, "cost": 300},
-    ]})
 
 
 # ── Healthcheck ───────────────────────────────────────────────────────────────
