@@ -1,0 +1,1110 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Abo Dashboard</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#0d0f14;--surface:#161a22;--card:#1e2330;--border:#2a2f3d;--blurple:#5865f2;--blurple-d:#4752c4;--blurple-l:#7289da;--green:#57f287;--yellow:#fee75c;--red:#ed4245;--text:#e3e5e8;--muted:#8e9297;--radius:10px;--sidebar-w:220px}
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%}
+body{background:var(--bg);color:var(--text);font-family:'Inter',sans-serif;font-size:14px;line-height:1.5;display:flex}
+.sidebar{width:var(--sidebar-w);background:var(--surface);border-right:1px solid var(--border);display:flex;flex-direction:column;position:fixed;top:0;left:0;bottom:0;z-index:10}
+.sidebar-header{padding:20px 16px 14px;border-bottom:1px solid var(--border)}
+.bot-avatar{width:44px;height:44px;border-radius:50%;background:var(--blurple);display:flex;align-items:center;justify-content:center;font-size:20px;margin-bottom:8px}
+.bot-name{font-weight:700;font-size:15px}
+.bot-status{display:flex;align-items:center;gap:5px;color:var(--muted);font-size:12px}
+.status-dot{width:8px;height:8px;border-radius:50%;background:var(--green);box-shadow:0 0 6px var(--green)}
+nav{flex:1;padding:12px 8px;overflow-y:auto}
+.nav-label{font-size:11px;font-weight:600;color:var(--muted);padding:8px 8px 4px;letter-spacing:.04em;text-transform:uppercase}
+.nav-item{display:flex;align-items:center;gap:9px;padding:8px 10px;border-radius:6px;cursor:pointer;color:var(--muted);font-weight:500;transition:background .12s,color .12s;margin-bottom:1px;border:none;background:none;width:100%;text-align:left;font-family:inherit;font-size:14px}
+.nav-item:hover{background:var(--card);color:var(--text)}
+.nav-item.active{background:rgba(88,101,242,.2);color:var(--blurple-l)}
+.sidebar-footer{padding:12px 16px;border-top:1px solid var(--border);font-size:11px;color:var(--muted)}
+.main{margin-left:var(--sidebar-w);flex:1;display:flex;flex-direction:column;min-height:100vh}
+.topbar{background:var(--surface);border-bottom:1px solid var(--border);padding:0 28px;height:56px;display:flex;align-items:center;justify-content:space-between;position:sticky;top:0;z-index:5}
+.topbar-title{font-size:16px;font-weight:700}
+.topbar-right{display:flex;gap:10px;align-items:center}
+.guild-pill{background:var(--card);border:1px solid var(--border);border-radius:6px;padding:5px 12px;font-size:13px;font-weight:600;color:var(--blurple-l)}
+.content{flex:1;padding:28px;max-width:860px}
+.panel{display:none}.panel.active{display:block}
+.card{background:var(--card);border:1px solid var(--border);border-radius:var(--radius);padding:20px 22px;margin-bottom:18px}
+.card-title{font-weight:700;font-size:14px;margin-bottom:16px;display:flex;align-items:center;gap:8px}
+.badge{font-size:10px;font-weight:600;padding:2px 6px;border-radius:4px;background:rgba(88,101,242,.2);color:var(--blurple-l);letter-spacing:.04em}
+.stats-row{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-bottom:18px}
+.stat-card{background:var(--card);border:1px solid var(--border);border-radius:var(--radius);padding:16px 18px}
+.stat-label{font-size:12px;color:var(--muted);margin-bottom:4px}
+.stat-value{font-size:26px;font-weight:700;font-family:'JetBrains Mono',monospace}
+.stat-value.blue{color:var(--blurple-l)}.stat-value.green{color:var(--green)}.stat-value.yellow{color:var(--yellow)}.stat-value.red{color:var(--red)}
+.form-group{margin-bottom:16px}
+.form-row{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+label{display:block;font-size:12px;font-weight:600;color:var(--muted);margin-bottom:6px;letter-spacing:.03em}
+input[type=text],input[type=url],input[type=number],input[type=password],input[type=search],textarea,select{width:100%;background:var(--surface);border:1px solid var(--border);border-radius:6px;color:var(--text);padding:8px 11px;font-family:inherit;font-size:13px;transition:border-color .15s}
+input:focus,textarea:focus,select:focus{outline:none;border-color:var(--blurple);box-shadow:0 0 0 3px rgba(88,101,242,.18)}
+textarea{resize:vertical;min-height:80px}
+.hint{font-size:11px;color:var(--muted);margin-top:4px}
+.hint code,.hint a{color:var(--blurple-l);font-family:'JetBrains Mono',monospace;font-size:11px}
+.hint a{text-decoration:none}
+.hint a:hover{text-decoration:underline}
+.toggle-row{display:flex;align-items:center;justify-content:space-between;padding:10px 0;border-bottom:1px solid var(--border)}
+.toggle-row:last-child{border-bottom:none;padding-bottom:0}
+.toggle-row:first-child{padding-top:0}
+.toggle-info strong{display:block;font-size:13px;font-weight:600;margin-bottom:2px}
+.toggle-info span{font-size:12px;color:var(--muted)}
+.toggle{position:relative;width:40px;height:22px;cursor:pointer}
+.toggle input{display:none}
+.toggle-track{position:absolute;inset:0;background:var(--border);border-radius:11px;transition:background .2s}
+.toggle-thumb{position:absolute;top:3px;left:3px;width:16px;height:16px;border-radius:50%;background:#fff;transition:left .2s}
+.toggle input:checked~.toggle-track{background:var(--blurple)}
+.toggle input:checked~.toggle-thumb{left:21px}
+.btn{display:inline-flex;align-items:center;gap:6px;padding:8px 16px;border-radius:6px;font-family:inherit;font-size:13px;font-weight:600;cursor:pointer;border:none;transition:filter .15s,opacity .15s}
+.btn:hover{filter:brightness(1.1)}.btn:active{filter:brightness(.95)}
+.btn-primary{background:var(--blurple);color:#fff}
+.btn-danger{background:var(--red);color:#fff}
+.btn-ghost{background:transparent;border:1px solid var(--border);color:var(--muted)}
+.btn-ghost:hover{color:var(--text);border-color:var(--text);filter:none}
+.btn-sm{padding:5px 11px;font-size:12px}
+.btn:disabled{opacity:.45;cursor:not-allowed;filter:none}
+.actions-bar{display:flex;gap:8px;justify-content:flex-end;margin-top:18px;padding-top:16px;border-top:1px solid var(--border)}
+.preview-embed{background:#2b2d31;border-left:4px solid var(--blurple);border-radius:0 4px 4px 0;padding:12px 14px;margin-top:12px;font-size:13px}
+.preview-embed p{margin-top:6px;white-space:pre-wrap;word-break:break-word}
+.section-heading{font-size:18px;font-weight:700;margin-bottom:6px}
+.section-sub{color:var(--muted);font-size:13px;margin-bottom:22px}
+table{width:100%;border-collapse:collapse}
+th,td{text-align:left;padding:9px 12px}
+th{font-size:11px;font-weight:600;color:var(--muted);border-bottom:1px solid var(--border);text-transform:uppercase;letter-spacing:.04em}
+td{border-bottom:1px solid rgba(255,255,255,.04);font-size:13px}
+tr:last-child td{border-bottom:none}
+.tag{display:inline-block;padding:2px 7px;border-radius:4px;font-size:11px}
+.tag-open{background:rgba(87,242,135,.12);color:var(--green)}
+.tag-closed{background:rgba(142,146,151,.12);color:var(--muted)}
+#toast{position:fixed;bottom:22px;left:50%;transform:translateX(-50%);background:var(--card);border:1px solid var(--border);color:var(--text);padding:10px 18px;border-radius:8px;font-size:13px;font-weight:500;opacity:0;pointer-events:none;transition:opacity .2s;z-index:100;display:flex;align-items:center;gap:8px}
+#toast.show{opacity:1}
+#toast.success .ti{color:var(--green)}
+#toast.error .ti{color:var(--red)}
+.spinner{width:18px;height:18px;border:2px solid var(--border);border-top-color:var(--blurple);border-radius:50%;animation:spin .6s linear infinite;display:inline-block}
+@keyframes spin{to{transform:rotate(360deg)}}
+.empty{text-align:center;padding:32px;color:var(--muted);font-size:13px}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.chip{display:flex;align-items:center;gap:6px;background:rgba(88,101,242,.15);color:var(--blurple-l);border-radius:5px;padding:3px 9px 3px 7px;font-size:12px}
+.chip-remove{cursor:pointer;color:var(--muted);font-size:14px;line-height:1;border:none;background:none;padding:0}
+.chip-remove:hover{color:var(--red)}
+.swatch-grid{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
+.swatch{width:32px;height:32px;border-radius:50%;cursor:pointer;border:3px solid transparent;transition:border-color .15s,transform .1s;position:relative}
+.swatch:hover{transform:scale(1.15)}
+.swatch.on{border-color:#fff}
+.swatch-label{position:absolute;bottom:-18px;left:50%;transform:translateX(-50%);font-size:9px;color:var(--muted);white-space:nowrap}
+.login-wrap{display:flex;align-items:center;justify-content:center;min-height:100vh;width:100%}
+.login-card{background:var(--card);border:1px solid var(--border);border-radius:var(--radius);padding:36px 32px;width:340px}
+.login-card h2{font-size:18px;font-weight:700;margin-bottom:4px}
+.login-card p{color:var(--muted);font-size:13px;margin-bottom:22px}
+@media(max-width:720px){.sidebar{display:none}.main{margin-left:0}.stats-row{grid-template-columns:repeat(2,1fr)}.form-row{grid-template-columns:1fr}}
+.upload-box{display:flex;align-items:center;gap:14px;padding:14px;background:var(--surface);border:1px dashed var(--border);border-radius:8px;flex-wrap:wrap}
+.upload-thumb{width:96px;height:64px;object-fit:cover;border-radius:6px;background:var(--bg);border:1px solid var(--border)}
+.upload-empty{width:96px;height:64px;display:grid;place-items:center;background:var(--card);border:1px solid var(--border);border-radius:6px;font-size:24px;color:var(--muted)}
+.upload-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.upload-status{font-size:12px;color:var(--muted)}
+.ticket-preview{background:#2b2d31;border:1px solid #3f4147;border-radius:10px;padding:18px;margin:12px 0}
+.ticket-preview-title{font-size:15px;font-weight:700;margin-bottom:6px}.ticket-preview-desc{white-space:pre-wrap;color:#dbdee1;margin-bottom:14px}
+.ticket-preview-buttons{display:flex;gap:8px;flex-wrap:wrap}.ticket-preview-button{background:#4e5058;color:#f2f3f5;border:0;border-radius:5px;padding:8px 12px;font:600 12px Inter,sans-serif}.ticket-preview-button.style-success{background:#248046}.ticket-preview-button.style-danger{background:#da373c}.ticket-preview-button.style-primary{background:#5865f2}
+.ticket-button-row{display:grid;grid-template-columns:100px 1fr 36px;gap:8px;align-items:center;margin-bottom:8px}.ticket-button-row input{min-width:0}
+.ticket-stats{grid-template-columns:repeat(4,1fr)}.ticket-row{cursor:pointer}.ticket-row:hover td{background:rgba(88,101,242,.08)}
+.modal-backdrop{position:fixed;inset:0;background:rgba(0,0,0,.68);display:none;align-items:center;justify-content:center;padding:20px;z-index:50}.modal-backdrop.open{display:flex}
+.modal-card{width:min(540px,100%);max-height:85vh;overflow:auto;background:var(--card);border:1px solid var(--border);border-radius:12px;padding:22px}
+.modal-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:16px}.ticket-detail{background:var(--surface);border-radius:8px;padding:14px;margin:10px 0;white-space:pre-wrap;word-break:break-word}
+@media(max-width:720px){.ticket-stats{grid-template-columns:repeat(2,1fr)}.ticket-button-row{grid-template-columns:72px 1fr 32px}.upload-box{align-items:flex-start}}
+</style>
+</head>
+<body>
+
+<!-- LOGIN -->
+<div class="login-wrap" id="login-wrap">
+  <div class="login-card">
+    <div style="font-size:32px;margin-bottom:12px">🤖</div>
+    <h2>Abo Dashboard</h2>
+    <p>Ingresa el token de acceso y el Guild ID del servidor</p>
+    <div class="form-group">
+      <label>DASHBOARD_SECRET</label>
+      <input type="password" id="li-token" placeholder="tu-token-secreto">
+    </div>
+    <div class="form-group">
+      <label>Guild ID</label>
+      <input type="text" id="li-guild" placeholder="123456789012345678">
+    </div>
+    <div class="form-group">
+      <label>URL de la API (opcional; por defecto usa esta misma página)</label>
+      <input type="text" id="li-url" placeholder="https://tu-dashboard.onrender.com">
+    </div>
+    <button class="btn btn-primary" style="width:100%" onclick="doLogin()">Entrar</button>
+    <div id="li-err" style="color:var(--red);font-size:12px;margin-top:10px;display:none"></div>
+  </div>
+</div>
+
+<!-- DASHBOARD -->
+<div id="app-wrap" style="display:none;width:100%">
+<aside class="sidebar">
+  <div class="sidebar-header">
+    <div class="bot-avatar">🤖</div>
+    <div class="bot-name">Abo</div>
+    <div class="bot-status"><div class="status-dot"></div><span id="sb-guild">—</span></div>
+  </div>
+  <nav>
+    <div class="nav-label">General</div>
+    <button class="nav-item active" onclick="show('overview',this)"><span>📊</span> Resumen</button>
+    <div class="nav-label">Módulos</div>
+    <button class="nav-item" onclick="show('tickets',this)"><span>🎫</span> Tickets</button>
+    <button class="nav-item" onclick="show('autoroles',this)"><span>🏷️</span> Autoroles</button>
+    <button class="nav-item" onclick="show('colors',this)"><span>🎨</span> Colores</button>
+    <button class="nav-item" onclick="show('moderation',this)"><span>🛡️</span> Moderación</button>
+    <button class="nav-item" onclick="show('warns',this)"><span>⚠️</span> Warns</button>
+    <button class="nav-item" onclick="show('ia',this)"><span>🤖</span> IA</button>
+    <div class="nav-label">Sistema</div>
+    <button class="nav-item" onclick="show('permisos',this)"><span>🔐</span> Permisos</button>
+  </nav>
+  <div class="sidebar-footer"><code>Neon Postgres · Flask API</code></div>
+</aside>
+
+<div class="main">
+  <div class="topbar">
+    <div class="topbar-title" id="topbar-title">Resumen</div>
+    <div class="topbar-right">
+      <div class="guild-pill" id="tb-guild">—</div>
+      <button class="btn btn-ghost btn-sm" onclick="logout()">Salir</button>
+    </div>
+  </div>
+  <div class="content">
+
+    <!-- ═══ RESUMEN ═══ -->
+    <div class="panel active" id="panel-overview">
+      <div class="section-heading">Panel de Control</div>
+      <div class="section-sub">Estado en tiempo real de la base de datos de Abo</div>
+      <div class="stats-row">
+        <div class="stat-card"><div class="stat-label">Warns totales</div><div class="stat-value yellow" id="st-warns">…</div></div>
+        <div class="stat-card"><div class="stat-label">Tickets abiertos</div><div class="stat-value green" id="st-tickets">…</div></div>
+        <div class="stat-card"><div class="stat-label">Excepciones purga</div><div class="stat-value blue" id="st-exc">…</div></div>
+        <div class="stat-card"><div class="stat-label">Usuarios con memoria IA</div><div class="stat-value blue" id="st-mem">…</div></div>
+      </div>
+      <div class="card">
+        <div class="card-title">🎫 Tickets recientes</div>
+        <div id="ov-tickets"><div class="empty"><div class="spinner"></div></div></div>
+      </div>
+      <div class="card">
+        <div class="card-title">⚠️ Warns recientes</div>
+        <div id="ov-warns"><div class="empty"><div class="spinner"></div></div></div>
+      </div>
+    </div>
+
+    <!-- ═══ TICKETS ═══ -->
+    <div class="panel" id="panel-tickets">
+      <div class="section-heading">Tickets</div>
+      <div class="section-sub">Diseña el panel que verá tu comunidad y administra las solicitudes de soporte</div>
+      <div class="stats-row ticket-stats">
+        <div class="stat-card"><div class="stat-label">Abiertos</div><div class="stat-value green" id="tk-open-count">—</div></div>
+        <div class="stat-card"><div class="stat-label">En atención</div><div class="stat-value blue" id="tk-claimed-count">—</div></div>
+        <div class="stat-card"><div class="stat-label">Cerrados</div><div class="stat-value" id="tk-closed-count">—</div></div>
+        <div class="stat-card"><div class="stat-label">Total</div><div class="stat-value yellow" id="tk-total-count">—</div></div>
+      </div>
+      <div class="card">
+        <div class="card-title">🧩 Paneles de tickets <span class="badge">MÚLTIPLES</span></div>
+        <div class="form-row">
+          <div class="form-group"><label>Panel guardado</label><select id="tk-panel-select" onchange="selectTicketPanel()"><option value="">Nuevo panel</option></select></div>
+          <div class="form-group" style="display:flex;align-items:end;gap:8px"><button class="btn btn-ghost" type="button" onclick="newTicketPanel()">＋ Nuevo</button><button class="btn btn-danger" type="button" onclick="deleteTicketPanel()">Eliminar</button></div>
+        </div>
+        <div class="form-group"><label>Nombre interno del panel</label><input type="text" id="tk-panel-name" maxlength="80" placeholder="Soporte general"></div>
+        <div class="form-group"><label>Título del panel</label><input type="text" id="tk-panel-title" maxlength="100" value="Ayuda y soporte" oninput="updateTicketPreview()"></div>
+        <div class="form-group"><label>Descripción</label><textarea id="tk-panel-description" maxlength="1000" placeholder="Cuéntanos cómo podemos ayudarte…" oninput="updateTicketPreview()">Selecciona una opción para crear un ticket. Nuestro equipo te atenderá pronto.</textarea></div>
+        <div class="form-group"><label>Imagen del embed</label><div class="upload-box"><div id="tk-panel-image-thumb" class="upload-empty">🖼️</div><div class="upload-actions"><input type="file" id="tk-panel-image-file" accept="image/png,image/jpeg,image/gif,image/webp" onchange="chooseTicketPanelImage(this)"><button class="btn btn-ghost btn-sm" type="button" onclick="removeTicketPanelImage()">Quitar imagen</button><span id="tk-panel-image-status" class="upload-status">PNG, JPG, GIF o WebP · máx. 5 MB</span></div></div><div class="hint">La imagen se guarda directamente en Neon, igual que las de bienvenida y despedida.</div></div>
+        <div class="form-group"><label>Botones de apertura</label><div id="tk-panel-buttons"></div><button class="btn btn-ghost btn-sm" type="button" onclick="addTicketPanelButton()">＋ Agregar opción</button></div>
+        <label>Vista previa del panel</label><div class="ticket-preview"><div class="ticket-preview-title" id="tk-preview-title">Ayuda y soporte</div><div class="ticket-preview-desc" id="tk-preview-description"></div><img id="tk-preview-image" alt="Imagen del panel" style="display:none;max-width:100%;max-height:180px;border-radius:6px;margin:10px 0"><div class="ticket-preview-buttons" id="tk-preview-buttons"></div></div>
+        <div class="hint">Puedes guardar varios diseños. Después publícalos desde Discord con <code>/ticket_panel</code> y selecciona el nombre del panel.</div>
+        <div class="actions-bar"><button class="btn btn-primary" onclick="saveTicketPanel()">Guardar panel</button></div>
+      </div>
+      <div class="card">
+        <div class="card-title">⚙️ Configuración <span class="badge">ticket_config</span></div>
+        <div class="form-row">
+          <div class="form-group"><label>ID de categoría</label><input type="text" id="tk-cat" placeholder="ID de la categoría Discord"></div>
+          <div class="form-group"><label>ID del rol de Staff</label><input type="text" id="tk-role" placeholder="ID del rol Staff"></div>
+        </div>
+        <div class="form-group"><label>ID del canal de registros (logs)</label><input type="text" id="tk-log" placeholder="ID del canal de logs"></div>
+        <div class="actions-bar">
+          <button class="btn btn-ghost" onclick="loadSettings()">Descartar</button>
+          <button class="btn btn-primary" onclick="saveTicketConfig()">Guardar configuración</button>
+        </div>
+      </div>
+      <div class="card">
+        <div class="card-title">📋 Tickets</div>
+        <div style="display:flex;gap:8px;margin-bottom:14px">
+          <select id="tk-filter" onchange="loadTickets()" style="width:auto">
+            <option value="">Todos</option>
+            <option value="open">Abiertos</option>
+            <option value="closed">Cerrados</option>
+          </select>
+          <input type="search" id="tk-search" placeholder="Buscar por ID, título o usuario…" oninput="filterTicketRows()" style="flex:1">
+        </div>
+        <div id="tk-table"><div class="empty"><div class="spinner"></div></div></div>
+      </div>
+    </div>
+
+
+    <!-- ═══ AUTOROLES ═══ -->
+    <div class="panel" id="panel-autoroles">
+      <div class="section-heading">Autoroles</div>
+      <div class="section-sub">Paneles de roles que los usuarios pueden asignarse/quitarse con un clic</div>
+
+      <!-- Formulario de panel -->
+      <div class="card">
+        <div class="card-title">🏷️ <span id="ar-form-title">Nuevo panel</span></div>
+        <div class="form-row">
+          <div class="form-group">
+            <label>Panel guardado</label>
+            <select id="ar-panel-select" onchange="selectAutorolePanel()">
+              <option value="">Nuevo panel</option>
+            </select>
+          </div>
+          <div class="form-group" style="display:flex;align-items:end;gap:8px">
+            <button class="btn btn-ghost" type="button" onclick="newAutorolePanel()">＋ Nuevo</button>
+            <button class="btn btn-danger" type="button" onclick="deleteAutorolePanel()">Eliminar</button>
+          </div>
+        </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label>Nombre interno</label>
+            <input type="text" id="ar-name" maxlength="80" placeholder="paises">
+          </div>
+          <div class="form-group">
+            <label>Color del embed (hex)</label>
+            <div style="display:flex;gap:8px;align-items:center">
+              <input type="color" id="ar-color-picker" value="#5865f2" oninput="syncColorHex()" style="width:48px;height:36px;padding:2px;border-radius:6px;border:1px solid var(--border);background:var(--surface);cursor:pointer">
+              <input type="text" id="ar-color-hex" value="#5865f2" maxlength="7" placeholder="#5865f2" oninput="syncColorPicker()" style="flex:1">
+            </div>
+          </div>
+        </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label>Título del embed</label>
+            <input type="text" id="ar-title" maxlength="100" placeholder="Elige tu país 🌎">
+          </div>
+          <div class="form-group">
+            <label>Imagen del embed (URL)</label>
+            <input type="url" id="ar-image" placeholder="https://..." oninput="updateAutorolePreview()">
+          </div>
+        </div>
+        <div class="form-group">
+          <label>Descripción</label>
+          <textarea id="ar-description" maxlength="1000" oninput="updateAutorolePreview()">Haz clic en un botón para obtener o quitar un rol.</textarea>
+        </div>
+
+        <!-- Botones -->
+        <div class="form-group" style="margin-top:4px">
+          <label>Botones de roles <span class="badge">máx. 25</span></label>
+          <div id="ar-buttons-list" style="margin-bottom:10px"></div>
+          <button class="btn btn-ghost btn-sm" type="button" onclick="addAutoroleButton()">＋ Agregar botón</button>
+        </div>
+
+        <!-- Vista previa -->
+        <label style="margin-top:8px;display:block">Vista previa</label>
+        <div class="ticket-preview" id="ar-preview">
+          <div class="ticket-preview-title" id="ar-preview-title">—</div>
+          <div class="ticket-preview-desc" id="ar-preview-desc"></div>
+          <img id="ar-preview-image" alt="" style="display:none;max-width:100%;max-height:160px;border-radius:6px;margin:10px 0">
+          <div class="ticket-preview-buttons" id="ar-preview-buttons"></div>
+        </div>
+
+        <div class="hint" style="margin-top:10px">Después de guardar, usa <code>/autoroles publicar</code> en Discord para mandarlo al canal. Si ya estaba publicado, el bot actualiza el mensaje solo en ~1 minuto.</div>
+        <div class="actions-bar">
+          <button class="btn btn-primary" onclick="saveAutorolePanel()">Guardar panel</button>
+        </div>
+      </div>
+
+      <!-- Lista de paneles -->
+      <div class="card">
+        <div class="card-title">📋 Paneles guardados</div>
+        <div id="ar-panels-table"><div class="empty"><div class="spinner"></div></div></div>
+      </div>
+    </div>
+
+    <!-- ═══ COLORES ═══ -->
+    <div class="panel" id="panel-colors">
+      <div class="section-heading">Roles de Color</div>
+      <div class="section-sub">Roles asignados en la base de datos por categoría</div>
+      <div class="card">
+        <div class="card-title">🎨 Colores de miembros</div>
+        <div id="colors-basic"><div class="empty"><div class="spinner"></div></div></div>
+      </div>
+      <div class="card">
+        <div class="card-title">💎 Colores Booster</div>
+        <div id="colors-booster"><div class="empty"><div class="spinner"></div></div></div>
+      </div>
+      <div class="card">
+        <div class="card-title">🔧 Colores Staff</div>
+        <div id="colors-staff"><div class="empty"><div class="spinner"></div></div></div>
+      </div>
+    </div>
+
+    <!-- ═══ MODERACIÓN ═══ -->
+    <div class="panel" id="panel-moderation">
+      <div class="section-heading">Moderación</div>
+      <div class="section-sub">Auto-Mod y excepciones de purga AFK</div>
+      <div class="card">
+        <div class="card-title">🤖 Umbrales Auto-Mod</div>
+        <div class="toggle-row">
+          <div class="toggle-info"><strong>Timeout automático</strong><span>Mutea al llegar al umbral de warns</span></div>
+          <label class="toggle"><input type="checkbox" id="am-timeout-en" checked><div class="toggle-track"></div><div class="toggle-thumb"></div></label>
+        </div>
+        <div class="toggle-row">
+          <div class="toggle-info"><strong>Ban automático</strong><span>Banea al llegar al umbral de warns</span></div>
+          <label class="toggle"><input type="checkbox" id="am-ban-en" checked><div class="toggle-track"></div><div class="toggle-thumb"></div></label>
+        </div>
+        <div class="form-row" style="margin-top:14px">
+          <div class="form-group"><label>Warns para timeout</label><input type="number" id="am-timeout-n" value="3" min="1" max="20"></div>
+          <div class="form-group"><label>Warns para ban</label><input type="number" id="am-ban-n" value="5" min="1" max="20"></div>
+        </div>
+        <div class="hint">⚠️ Estos valores se guardan en <code>guild_settings</code>. Para que el bot los use, ajusta el código de <code>cogs/warns.py</code> para leerlos dinámicamente.</div>
+        <div class="actions-bar">
+          <button class="btn btn-primary" onclick="saveAutoMod()">Guardar Auto-Mod</button>
+        </div>
+      </div>
+      <div class="card">
+        <div class="card-title">🛡️ Excepciones de purga AFK <span class="badge">purgaexc</span></div>
+        <div id="exc-list"><div class="empty"><div class="spinner"></div></div></div>
+        <div class="form-row" style="margin-top:16px">
+          <div class="form-group"><label>ID de usuario</label><input type="text" id="exc-uid" placeholder="123456789012345678"></div>
+          <div class="form-group"><label>Razón</label><input type="text" id="exc-reason" placeholder="Staff permanente"></div>
+        </div>
+        <div class="actions-bar">
+          <button class="btn btn-primary" onclick="addException()">Agregar excepción</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- ═══ WARNS ═══ -->
+    <div class="panel" id="panel-warns">
+      <div class="section-heading">Warns</div>
+      <div class="section-sub">Historial de advertencias en Neon</div>
+      <div class="card">
+        <div style="display:flex;gap:8px;margin-bottom:14px">
+          <input type="text" id="w-search" placeholder="Buscar por ID de usuario o razón…" style="flex:1" oninput="debouncedWarnSearch()">
+          <button class="btn btn-ghost" onclick="loadWarns()">Buscar</button>
+        </div>
+        <div id="w-table"><div class="empty"><div class="spinner"></div></div></div>
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-top:12px">
+          <span id="w-count" style="color:var(--muted);font-size:12px"></span>
+          <div style="display:flex;gap:6px">
+            <button class="btn btn-ghost btn-sm" id="w-prev" onclick="warnPage(-1)" disabled>← Anterior</button>
+            <button class="btn btn-ghost btn-sm" id="w-next" onclick="warnPage(1)">Siguiente →</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ═══ IA ═══ -->
+    <div class="panel" id="panel-ia">
+      <div class="section-heading">IA / Personalidad</div>
+      <div class="section-sub">Parámetros de la IA que se guardan en <code>guild_settings</code></div>
+      <div class="card">
+        <div class="card-title">🧠 Prompt de sistema</div>
+        <div class="form-group">
+          <label>Personalidad</label>
+          <textarea style="min-height:130px" id="ia-prompt">Eres Abo, un bot de Discord con personalidad sarcástica. Respondes SIEMPRE en español, en 1 sola oración, corta y natural, como si fueras un amigo chateando. Usa 'we', 'nmms', 'pa' con moderación, no en cada mensaje. NUNCA describas tu propia personalidad, ni digas cosas como 'estoy aquí para responder con sarcasmo' o listes lo que puedes hacer. Si te saludan, solo saluda de vuelta con humor breve, sin explicaciones. No hagas preguntas retóricas largas ni des opciones tipo menú.</textarea>
+          <div class="hint">Este valor se guarda como <code>ia_system_prompt</code>. Ajusta <code>core.py</code> para leerlo desde la DB al iniciar.</div>
+        </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label>Modelo Groq</label>
+            <select id="ia-model">
+              <option value="qwen/qwen3.8-27b">qwen/qwen3-8b-27b (actual)</option>
+              <option value="llama3-8b-8192">llama3-8b-8192</option>
+              <option value="llama3-70b-8192">llama3-70b-8192</option>
+              <option value="mixtral-8x7b-32768">mixtral-8x7b-32768</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label>Temperatura (0–2)</label>
+            <input type="number" id="ia-temp" value="0.9" min="0" max="2" step="0.1">
+          </div>
+        </div>
+        <div class="form-row">
+          <div class="form-group"><label>Máx. tokens</label><input type="number" id="ia-tokens" value="500" min="100" max="4096"></div>
+          <div class="form-group"><label>Historial (mensajes por canal)</label><input type="number" id="ia-history" value="30" min="5" max="100"></div>
+        </div>
+        <div class="actions-bar">
+          <button class="btn btn-danger" onclick="clearMemory()" style="margin-right:auto">🗑️ Borrar toda la memoria</button>
+          <button class="btn btn-ghost" onclick="loadSettings()">Descartar</button>
+          <button class="btn btn-primary" onclick="saveIA()">Guardar</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- ═══ PERMISOS ═══ -->
+    <div class="panel" id="panel-permisos">
+      <div class="section-heading">Permisos</div>
+      <div class="section-sub">Roles autorizados para comandos de staff (se guardan en <code>guild_settings</code>)</div>
+      <div class="card">
+        <div class="card-title">🔐 Roles de staff <span class="badge">ROLES_COMANDOS</span></div>
+        <div class="chips" id="staff-chips"></div>
+        <div class="form-row" style="margin-top:14px">
+          <div class="form-group"><input type="text" id="new-staff" placeholder="Nombre exacto del rol"></div>
+          <div><label>&nbsp;</label><button class="btn btn-primary" onclick="addRoleChip('staff')">Agregar</button></div>
+        </div>
+      </div>
+      <div class="card">
+        <div class="card-title">🎨 Roles de color-staff <span class="badge">ROLES_STAFF_COLOR</span></div>
+        <div class="chips" id="scolor-chips"></div>
+        <div class="form-row" style="margin-top:14px">
+          <div class="form-group"><input type="text" id="new-scolor" placeholder="Nombre exacto del rol"></div>
+          <div><label>&nbsp;</label><button class="btn btn-primary" onclick="addRoleChip('scolor')">Agregar</button></div>
+        </div>
+        <div class="actions-bar">
+          <button class="btn btn-primary" onclick="savePermisos()">Guardar permisos</button>
+        </div>
+      </div>
+    </div>
+
+  </div><!-- /content -->
+</div><!-- /main -->
+</div><!-- /app-wrap -->
+
+<div class="modal-backdrop" id="ticket-modal" onclick="if(event.target===this)closeTicketDetails()">
+  <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="ticket-modal-title">
+    <div class="modal-head"><div><div class="card-title" id="ticket-modal-title" style="margin:0">Detalle del ticket</div><div class="hint" id="ticket-modal-subtitle"></div></div><button class="btn btn-ghost btn-sm" type="button" onclick="closeTicketDetails()">Cerrar</button></div>
+    <div class="ticket-detail" id="ticket-modal-details">—</div>
+    <div id="ticket-modal-meta" class="hint"></div>
+  </div>
+</div>
+
+<div id="toast"><span class="ti">✓</span><span id="toast-msg"></span></div>
+
+<script>
+// ── State ────────────────────────────────────────────────────────────────────
+let API = '', TOKEN = '', GUILD = '';
+const TITLES = {overview:'Resumen',tickets:'Tickets',autoroles:'Autoroles',colors:'Colores',moderation:'Moderación',warns:'Warns',ia:'IA',permisos:'Permisos'};
+let warnOffset = 0, warnTotal = 0;
+const WARN_LIMIT = 20;
+let ticketRows = [];
+
+// ── Auth ─────────────────────────────────────────────────────────────────────
+function doLogin(){
+  API   = (document.getElementById('li-url').value.trim().replace(/\/$/,'') || window.location.origin);
+  TOKEN = document.getElementById('li-token').value.trim();
+  GUILD = document.getElementById('li-guild').value.trim();
+  if(!GUILD || !API){ showLoginErr('Completa todos los campos'); return; }
+
+  apiFetch('/api/stats/'+GUILD)
+    .then(()=>{
+      document.getElementById('login-wrap').style.display='none';
+      document.getElementById('app-wrap').style.display='';
+      document.getElementById('sb-guild').textContent = 'Guild '+GUILD;
+      document.getElementById('tb-guild').textContent = 'Guild '+GUILD;
+      initDashboard();
+    })
+    .catch(()=>showLoginErr('No se pudo conectar. Revisa la URL, el token y el Guild ID.'));
+}
+function showLoginErr(m){ const e=document.getElementById('li-err'); e.textContent=m; e.style.display='block'; }
+function logout(){ location.reload(); }
+
+// ── API helper ───────────────────────────────────────────────────────────────
+async function apiFetch(path, opts={}){
+  const headers = {'X-Dashboard-Token': TOKEN, 'Content-Type':'application/json', ...(opts.headers||{})};
+  const res = await fetch(API+path, {...opts, headers});
+  if(!res.ok) throw new Error(await res.text());
+  return res.json();
+}
+
+// ── Nav ───────────────────────────────────────────────────────────────────────
+function show(panel, btn){
+  document.querySelectorAll('.panel').forEach(p=>p.classList.remove('active'));
+  document.querySelectorAll('.nav-item').forEach(b=>b.classList.remove('active'));
+  document.getElementById('panel-'+panel).classList.add('active');
+  btn.classList.add('active');
+  document.getElementById('topbar-title').textContent = TITLES[panel]||panel;
+  if(panel==='overview')   loadOverview();
+  if(panel==='tickets')    loadTickets();
+  if(panel==='autoroles')  loadAutoroles();
+  if(panel==='colors')     loadColors();
+  if(panel==='moderation') loadExceptions();
+  if(panel==='warns')      loadWarns();
+}
+
+// ── Init ─────────────────────────────────────────────────────────────────────
+function initDashboard(){
+  loadOverview();
+  loadSettings();
+}
+
+// ── Stats ─────────────────────────────────────────────────────────────────────
+function loadOverview(){
+  apiFetch('/api/stats/'+GUILD).then(d=>{
+    document.getElementById('st-warns').textContent   = d.warns_total;
+    document.getElementById('st-tickets').textContent = d.tickets_open;
+    document.getElementById('st-exc').textContent     = d.exceptions_count;
+    document.getElementById('st-mem').textContent     = d.memory_users;
+  }).catch(()=>{});
+
+  // Recent tickets
+  apiFetch('/api/tickets/'+GUILD+'?limit=5').then(d=>{
+    const el = document.getElementById('ov-tickets');
+    if(!d.tickets.length){ el.innerHTML='<div class="empty">Sin tickets aún</div>'; return; }
+    el.innerHTML = `<table><thead><tr><th>ID</th><th>Título</th><th>Opener</th><th>Estado</th></tr></thead><tbody>
+      ${d.tickets.map(t=>`<tr>
+        <td><code>#${t.id}</code></td>
+        <td>${esc(t.title)}</td>
+        <td><code>${t.opener_id}</code></td>
+        <td><span class="tag tag-${t.status==='open'?'open':'closed'}">${t.status}</span></td>
+      </tr>`).join('')}
+    </tbody></table>`;
+  }).catch(()=>{});
+
+  // Recent warns
+  apiFetch('/api/warns/'+GUILD+'?limit=5').then(d=>{
+    const el = document.getElementById('ov-warns');
+    if(!d.warns.length){ el.innerHTML='<div class="empty">Sin warns aún</div>'; return; }
+    el.innerHTML = `<table><thead><tr><th>ID</th><th>Usuario</th><th>Razón</th><th>Fecha</th></tr></thead><tbody>
+      ${d.warns.map(w=>`<tr>
+        <td><code>${w.id}</code></td>
+        <td><code>${w.user_id}</code></td>
+        <td>${esc(w.reason)}</td>
+        <td>${fmtDate(w.created_at)}</td>
+      </tr>`).join('')}
+    </tbody></table>`;
+  }).catch(()=>{});
+}
+
+// ── Settings ──────────────────────────────────────────────────────────────────
+function loadSettings(){
+  apiFetch('/api/settings/'+GUILD).then(s=>{
+  }).catch(()=>{});
+}
+
+function saveTicketConfig(){
+  const data = {
+    ticket_category_id: getVal('tk-cat'),
+    ticket_staff_role_id: getVal('tk-role'),
+    ticket_log_channel_id: getVal('tk-log'),
+  };
+  apiFetch('/api/settings/'+GUILD, {method:'POST', body:JSON.stringify(data)})
+    .then(()=>toast('Configuración de tickets guardada ✅'))
+    .catch(()=>toast('Error al guardar','error'));
+}
+let ticketPanels = []; let ticketPanelImageFile = null; let ticketPanelImageUrl = ''; let ticketPanelImageDelete = false;
+function loadTicketPanels(selectId=''){
+  return apiFetch('/api/ticket-panels/'+GUILD).then(data=>{
+    ticketPanels = data.panels||[];
+    const select=document.getElementById('tk-panel-select');
+    select.innerHTML='<option value="">Nuevo panel</option>'+ticketPanels.map(p=>`<option value="${p.id}">${esc(p.name)}</option>`).join('');
+    const target=selectId || (ticketPanels[0]?.id||'');
+    select.value=String(target);
+    if(target) selectTicketPanel(); else newTicketPanel(false);
+  }).catch(()=>toast('No se pudieron cargar los paneles','error'));
+}
+function selectTicketPanel(){
+  const panel=ticketPanels.find(p=>String(p.id)===String(getVal('tk-panel-select')));
+  if(!panel) return newTicketPanel(false);
+  setVal('tk-panel-name',panel.name); setVal('tk-panel-title',panel.title); setVal('tk-panel-description',panel.description); setTicketPanelImage(panel.image_url||'');
+  renderTicketPanelButtons(panel.buttons||[]); updateTicketPreview();
+}
+function newTicketPanel(show=true){
+  document.getElementById('tk-panel-select').value=''; setVal('tk-panel-name',''); setVal('tk-panel-title','Ayuda y soporte'); setTicketPanelImage('');
+  setVal('tk-panel-description','Selecciona una opción para crear un ticket. Nuestro equipo te atenderá pronto.');
+  renderTicketPanelButtons([{emoji:'🎫',label:'Crear ticket'}]); updateTicketPreview();
+  if(show) toast('Nuevo panel listo');
+}
+function saveTicketPanel(){
+  const name=getVal('tk-panel-name').trim();
+  if(!name){toast('Escribe un nombre para el panel','error');return;}
+  const data={name,title:getVal('tk-panel-title').trim()||'Ayuda y soporte',description:getVal('tk-panel-description').trim(),buttons:readTicketPanelButtons()};
+  const id=getVal('tk-panel-select'); const method=id?'PUT':'POST'; const path=id?`/api/ticket-panels/${GUILD}/${id}`:`/api/ticket-panels/${GUILD}`;
+  apiFetch(path,{method,body:JSON.stringify(data)}).then(result=>{
+    const panelId=result.id||id;
+    if(ticketPanelImageFile) return uploadTicketPanelImage(panelId).then(()=>panelId);
+    if(ticketPanelImageDelete && panelId) return deleteTicketPanelImage(panelId).then(()=>panelId);
+    return panelId;
+  }).then(panelId=>loadTicketPanels(panelId).then(()=>toast('Panel guardado ✅'))).catch(e=>toast(e.message||'No se pudo guardar el panel','error'));
+}
+function setTicketPanelImage(url){
+  ticketPanelImageFile=null; ticketPanelImageUrl=url||''; ticketPanelImageDelete=false;
+  const input=document.getElementById('tk-panel-image-file'); if(input) input.value='';
+  const thumb=document.getElementById('tk-panel-image-thumb'), status=document.getElementById('tk-panel-image-status');
+  if(ticketPanelImageUrl){ thumb.className=''; thumb.innerHTML=`<img class="upload-thumb" src="${esc(ticketPanelImageUrl)}" alt="Imagen del panel">`; status.textContent='Imagen cargada'; }
+  else { thumb.className='upload-empty'; thumb.textContent='🖼️'; status.textContent='PNG, JPG, GIF o WebP · máx. 5 MB'; }
+  updateTicketPreview();
+}
+function chooseTicketPanelImage(input){
+  const file=input.files?.[0]; if(!file)return;
+  if(file.size>5*1024*1024){toast('La imagen supera el límite de 5 MB','error');input.value='';return;}
+  ticketPanelImageFile=file; ticketPanelImageDelete=false; ticketPanelImageUrl=URL.createObjectURL(file);
+  const thumb=document.getElementById('tk-panel-image-thumb'); thumb.className=''; thumb.innerHTML=`<img class="upload-thumb" src="${ticketPanelImageUrl}" alt="Nueva imagen del panel">`;
+  document.getElementById('tk-panel-image-status').textContent=`Lista para guardar · ${(file.size/1024).toFixed(0)} KB`; updateTicketPreview();
+}
+async function uploadTicketPanelImage(panelId){
+  const body=new FormData(); body.append('image',ticketPanelImageFile);
+  const response=await fetch(`${API}/api/ticket-panels/${GUILD}/${panelId}/image`,{method:'POST',headers:{'X-Dashboard-Token':TOKEN},body});
+  const data=await response.json(); if(!response.ok)throw new Error(data.error||'No se pudo subir la imagen');
+  ticketPanelImageFile=null; ticketPanelImageUrl=data.url; ticketPanelImageDelete=false;
+}
+async function deleteTicketPanelImage(panelId){
+  const response=await fetch(`${API}/api/ticket-panels/${GUILD}/${panelId}/image`,{method:'DELETE',headers:{'X-Dashboard-Token':TOKEN}});
+  const data=await response.json(); if(!response.ok)throw new Error(data.error||'No se pudo quitar la imagen');
+  ticketPanelImageDelete=false; ticketPanelImageUrl='';
+}
+function removeTicketPanelImage(){
+  ticketPanelImageFile=null; ticketPanelImageUrl=''; ticketPanelImageDelete=true;
+  const input=document.getElementById('tk-panel-image-file'); if(input) input.value='';
+  const thumb=document.getElementById('tk-panel-image-thumb'); thumb.className='upload-empty'; thumb.textContent='🖼️';
+  document.getElementById('tk-panel-image-status').textContent='La imagen se quitará al guardar'; updateTicketPreview();
+}
+function deleteTicketPanel(){
+  const id=getVal('tk-panel-select'); if(!id){toast('Selecciona un panel guardado','error');return;}
+  if(!confirm('¿Eliminar este panel? Los mensajes ya publicados seguirán visibles, pero sus botones dejarán de estar gestionados por este panel.')) return;
+  apiFetch(`/api/ticket-panels/${GUILD}/${id}`,{method:'DELETE'}).then(()=>loadTicketPanels().then(()=>toast('Panel eliminado'))).catch(e=>toast(e.message||'No se pudo eliminar','error'));
+}
+
+function saveAutoMod(){
+  const data = {
+    am_timeout_enabled: getCheck('am-timeout-en') ? 'true' : 'false',
+    am_ban_enabled:     getCheck('am-ban-en')     ? 'true' : 'false',
+    am_timeout_warns:   getVal('am-timeout-n'),
+    am_ban_warns:       getVal('am-ban-n'),
+  };
+  apiFetch('/api/settings/'+GUILD, {method:'POST', body:JSON.stringify(data)})
+    .then(()=>toast('Auto-Mod guardado ✅'))
+    .catch(()=>toast('Error al guardar','error'));
+}
+
+function saveIA(){
+  const data = {
+    ia_system_prompt:  getVal('ia-prompt'),
+    ia_model:          getVal('ia-model'),
+    ia_temperature:    getVal('ia-temp'),
+    ia_max_tokens:     getVal('ia-tokens'),
+    ia_history_limit:  getVal('ia-history'),
+  };
+  apiFetch('/api/settings/'+GUILD, {method:'POST', body:JSON.stringify(data)})
+    .then(()=>toast('Configuración de IA guardada ✅'))
+    .catch(()=>toast('Error al guardar','error'));
+}
+
+function savePermisos(){
+  const staff  = [...document.querySelectorAll('#staff-chips .chip')].map(c=>c.dataset.val).join(',');
+  const scolor = [...document.querySelectorAll('#scolor-chips .chip')].map(c=>c.dataset.val).join(',');
+  const data = { roles_comandos: staff, roles_staff_color: scolor };
+  apiFetch('/api/settings/'+GUILD, {method:'POST', body:JSON.stringify(data)})
+    .then(()=>toast('Permisos guardados ✅'))
+    .catch(()=>toast('Error al guardar','error'));
+}
+
+function clearMemory(){
+  if(!confirm('¿Borrar TODA la memoria de IA? Esto elimina el historial de todos los usuarios.')) return;
+  apiFetch('/api/memory/all', {method:'DELETE'})
+    .then(()=>{ toast('Memoria borrada','error'); loadOverview(); })
+    .catch(()=>toast('Error','error'));
+}
+
+// ── Tickets ───────────────────────────────────────────────────────────────────
+function loadTickets(){
+  const status = document.getElementById('tk-filter').value;
+  const qs = status ? `?status=${status}&limit=200` : '?limit=200';
+  apiFetch('/api/tickets/'+GUILD+'/stats').then(s=>{
+    document.getElementById('tk-open-count').textContent = s.open_count ?? 0;
+    document.getElementById('tk-claimed-count').textContent = s.claimed_count ?? 0;
+    document.getElementById('tk-closed-count').textContent = s.closed_count ?? 0;
+    document.getElementById('tk-total-count').textContent = s.total ?? 0;
+  }).catch(()=>{});
+  apiFetch('/api/tickets/'+GUILD+qs).then(d=>{
+    ticketRows = d.tickets||[];
+    filterTicketRows();
+  }).catch(e=>{ document.getElementById('tk-table').innerHTML='<div class="empty">Error cargando tickets</div>'; });
+}
+
+function filterTicketRows(){
+  const el = document.getElementById('tk-table');
+  const q = (getVal('tk-search')||'').trim().toLowerCase();
+  const rows = ticketRows.filter(t=>!q||[t.id,t.opener_id,t.title,t.details,t.claimed_by,t.closed_by].some(v=>String(v||'').toLowerCase().includes(q)));
+  if(!rows.length){ el.innerHTML=`<div class="empty">${ticketRows.length?'No hay tickets que coincidan con la búsqueda':'Sin tickets para este filtro'}</div>`; return; }
+  el.innerHTML = `<div style="overflow-x:auto"><table><thead><tr><th>Ticket</th><th>Solicitante</th><th>Asunto</th><th>Asignación</th><th>Estado</th><th>Creado</th></tr></thead><tbody>
+    ${rows.map(t=>`<tr class="ticket-row" onclick="showTicketDetails(${Number(t.id)})" title="Ver detalles">
+      <td><code>#${Number(t.id)}</code></td><td><code>${esc(t.opener_id)}</code></td><td>${esc(t.title||'Sin título')}</td>
+      <td>${t.claimed_by?`<code>${esc(t.claimed_by)}</code>`:'<span class="hint">Sin asignar</span>'}</td>
+      <td><span class="tag tag-${t.status==='open'?'open':'closed'}">${t.status==='open'?'Abierto':'Cerrado'}</span></td><td>${fmtDate(t.created_at)}</td>
+    </tr>`).join('')}
+  </tbody></table></div><div class="hint" style="margin-top:10px">${rows.length} ticket${rows.length===1?'':'s'} · Selecciona una fila para ver el detalle</div>`;
+}
+
+function showTicketDetails(id){
+  const t=ticketRows.find(x=>Number(x.id)===Number(id)); if(!t)return;
+  document.getElementById('ticket-modal-title').textContent=`Ticket #${t.id} · ${t.status==='open'?'Abierto':'Cerrado'}`;
+  document.getElementById('ticket-modal-subtitle').textContent=`Creado ${fmtDate(t.created_at)}`;
+  document.getElementById('ticket-modal-details').textContent=t.details||'Este ticket no contiene detalles adicionales.';
+  document.getElementById('ticket-modal-meta').innerHTML=`Solicitante: <code>${esc(t.opener_id)}</code><br>Canal: <code>${esc(t.channel_id)}</code><br>Atendido por: <code>${esc(t.claimed_by||'Sin asignar')}</code><br>Cerrado por: <code>${esc(t.closed_by||'—')}</code><br>Cierre: ${fmtDate(t.closed_at)}`;
+  document.getElementById('ticket-modal').classList.add('open');
+}
+
+function closeTicketDetails(){document.getElementById('ticket-modal').classList.remove('open');}
+
+// ── Colors ────────────────────────────────────────────────────────────────────
+const COLOR_DEFS = {
+  color:{ Orange:'#E67E22',Yellow:'#F1C40F',Green:'#2ECC71',Blue:'#3498DB',Purple:'#9B59B6',Pink:'#FF69B4',Cyan:'#1ABC9C',White:'#ECF0F1',Black:'#2C3E50',Silver:'#C0C0C0',Aurora:'#00FFFF',Neon:'#39FF14',Blood:'#8B0000',Ocean:'#006994',Galaxy:'#4B0082',Forest:'#228B22' },
+  boostercolor:{ Onix:'#B76E79',Aqua:'#FFD700',Sunset:'#50C878',Ice:'#0F52BA',Amethyst:'#B57EDC' },
+  staffcolor:{ CStaff1:'#e74c3c',CStaff2:'#e67e22',CStaff3:'#f1c40f',CStaff4:'#2ecc71',CStaff5:'#3498db',CStaff6:'#9b59b6',CStaff7:'#1abc9c',CStaff8:'#ecf0f1' },
+};
+
+function loadColors(){
+  apiFetch('/api/color-roles/'+GUILD).then(data=>{
+    renderColorSection('colors-basic',   'color',        data);
+    renderColorSection('colors-booster', 'boostercolor', data);
+    renderColorSection('colors-staff',   'staffcolor',   data);
+  }).catch(()=>{
+    ['colors-basic','colors-booster','colors-staff'].forEach(id=>{
+      document.getElementById(id).innerHTML='<div class="empty">Error cargando</div>';
+    });
+  });
+}
+
+function renderColorSection(elId, cat, data){
+  const el = document.getElementById(elId);
+  const defs = COLOR_DEFS[cat] || {};
+  const saved = data[cat] || {};
+  if(!Object.keys(defs).length){ el.innerHTML='<div class="empty">Sin roles definidos</div>'; return; }
+  let html = '<div class="swatch-grid" style="margin-bottom:8px">';
+  for(const [name, hex] of Object.entries(defs)){
+    const hasRole = !!saved[name];
+    html += `<div style="text-align:center">
+      <div class="swatch ${hasRole?'on':''}" style="background:${hex}" title="${name} ${hasRole?'(asignado)':'(sin rol)'}"></div>
+      <div style="font-size:9px;color:var(--muted);margin-top:20px">${name}</div>
+    </div>`;
+  }
+  html += '</div>';
+  const unassigned = Object.keys(defs).filter(k=>!saved[k]);
+  if(unassigned.length){
+    html += `<div class="hint" style="margin-top:4px">⚠️ Sin rol Discord asignado: ${unassigned.join(', ')}. Usa <code>/create_colors</code> en Discord.</div>`;
+  }
+  el.innerHTML = html;
+}
+
+// ── Exceptions ────────────────────────────────────────────────────────────────
+function loadExceptions(){
+  apiFetch('/api/purge-exceptions/'+GUILD).then(d=>{
+    const el = document.getElementById('exc-list');
+    if(!d.exceptions.length){ el.innerHTML='<div class="empty">Sin excepciones</div>'; return; }
+    el.innerHTML = `<table><thead><tr><th>User ID</th><th>Razón</th><th>Agregado por</th><th>Fecha</th><th></th></tr></thead><tbody>
+      ${d.exceptions.map(e=>`<tr>
+        <td><code>${e.user_id}</code></td>
+        <td>${esc(e.razon)}</td>
+        <td><code>${e.added_by}</code></td>
+        <td>${fmtDate(e.created_at)}</td>
+        <td><button class="btn btn-danger btn-sm" onclick="deleteException(${e.user_id})">Quitar</button></td>
+      </tr>`).join('')}
+    </tbody></table>`;
+  }).catch(()=>{ document.getElementById('exc-list').innerHTML='<div class="empty">Error</div>'; });
+}
+
+function addException(){
+  const uid    = getVal('exc-uid').trim();
+  const reason = getVal('exc-reason').trim() || 'Agregado desde dashboard';
+  if(!uid || isNaN(uid)){ toast('ID de usuario inválido','error'); return; }
+  apiFetch('/api/purge-exceptions/'+GUILD, {method:'POST', body:JSON.stringify({user_id:parseInt(uid), razon:reason, added_by:0})})
+    .then(()=>{ toast('Excepción agregada ✅'); setVal('exc-uid',''); setVal('exc-reason',''); loadExceptions(); })
+    .catch(()=>toast('Error al agregar','error'));
+}
+
+function deleteException(uid){
+  apiFetch('/api/purge-exceptions/'+GUILD+'/'+uid, {method:'DELETE'})
+    .then(()=>{ toast('Excepción eliminada','error'); loadExceptions(); })
+    .catch(()=>toast('Error','error'));
+}
+
+// ── Warns ─────────────────────────────────────────────────────────────────────
+let warnDebounce;
+function debouncedWarnSearch(){ clearTimeout(warnDebounce); warnDebounce=setTimeout(()=>{warnOffset=0;loadWarns();},400); }
+
+function loadWarns(){
+  const q = getVal('w-search').trim();
+  const qs = `?limit=${WARN_LIMIT}&offset=${warnOffset}${q?'&q='+encodeURIComponent(q):''}`;
+  apiFetch('/api/warns/'+GUILD+qs).then(d=>{
+    warnTotal = d.total;
+    const el = document.getElementById('w-table');
+    if(!d.warns.length){ el.innerHTML='<div class="empty">Sin warns</div>'; }
+    else{
+      el.innerHTML = `<table><thead><tr><th>ID</th><th>Usuario</th><th>Razón</th><th>Moderador</th><th>Fecha</th><th></th></tr></thead><tbody>
+        ${d.warns.map(w=>`<tr>
+          <td><code>${w.id}</code></td>
+          <td><code>${w.user_id}</code></td>
+          <td>${esc(w.reason)}</td>
+          <td><code>${w.moderator_id}</code></td>
+          <td>${fmtDate(w.created_at)}</td>
+          <td><button class="btn btn-danger btn-sm" onclick="deleteWarn(${w.id})">Quitar</button></td>
+        </tr>`).join('')}
+      </tbody></table>`;
+    }
+    document.getElementById('w-count').textContent = `${warnOffset+1}–${Math.min(warnOffset+WARN_LIMIT,warnTotal)} de ${warnTotal}`;
+    document.getElementById('w-prev').disabled = warnOffset===0;
+    document.getElementById('w-next').disabled = warnOffset+WARN_LIMIT>=warnTotal;
+  }).catch(()=>{ document.getElementById('w-table').innerHTML='<div class="empty">Error</div>'; });
+}
+
+function warnPage(dir){ warnOffset=Math.max(0,warnOffset+dir*WARN_LIMIT); loadWarns(); }
+
+function deleteWarn(id){
+  apiFetch('/api/warns/'+id, {method:'DELETE'})
+    .then(()=>{ toast('Warn eliminado','error'); loadWarns(); loadOverview(); })
+    .catch(()=>toast('Error','error'));
+}
+
+// ── Permisos chips ────────────────────────────────────────────────────────────
+function renderChips(containerId, values, type){
+  const el = document.getElementById(containerId);
+  el.innerHTML = values.map(v=>`<div class="chip" data-val="${esc(v)}">${esc(v)}<button class="chip-remove" onclick="removeChip(this)">×</button></div>`).join('');
+}
+function removeChip(btn){ btn.closest('.chip').remove(); }
+function addRoleChip(type){
+  const inputId = type==='staff' ? 'new-staff' : 'new-scolor';
+  const containerId = type==='staff' ? 'staff-chips' : 'scolor-chips';
+  const val = getVal(inputId).trim();
+  if(!val) return;
+  const div = document.createElement('div');
+  div.className='chip'; div.dataset.val=val;
+  div.innerHTML=`${esc(val)}<button class="chip-remove" onclick="removeChip(this)">×</button>`;
+  document.getElementById(containerId).appendChild(div);
+  setVal(inputId,'');
+}
+
+// ── Creador del panel de tickets ──────────────────────────────────────────────
+function renderTicketPanelButtons(buttons){
+  const list=document.getElementById('tk-panel-buttons');
+  list.innerHTML=(buttons||[]).slice(0,10).map((b,i)=>`<div class="ticket-button-row"><input class="tpanel-emoji" type="text" maxlength="8" aria-label="Emoji del botón ${i+1}" value="${esc(b.emoji||'🎫')}" oninput="updateTicketPreview()"><input class="tpanel-label" type="text" maxlength="40" aria-label="Texto del botón ${i+1}" value="${esc(b.label||'Soporte')}" placeholder="Nombre de la opción" oninput="updateTicketPreview()"><select class="tpanel-style" aria-label="Color del botón ${i+1}" onchange="updateTicketPreview()"><option value="secondary" ${b.style==='secondary'||!b.style?'selected':''}>Negro / oscuro</option><option value="success" ${b.style==='success'?'selected':''}>Verde vivo</option><option value="danger" ${b.style==='danger'?'selected':''}>Rojo vivo</option><option value="primary" ${b.style==='primary'?'selected':''}>Azul</option></select><button class="btn btn-ghost btn-sm" type="button" aria-label="Quitar botón" onclick="this.parentElement.remove();updateTicketPreview()">×</button></div>`).join('');
+  updateTicketPreview();
+}
+function readTicketPanelButtons(){
+  return [...document.querySelectorAll('#tk-panel-buttons .ticket-button-row')].map(row=>({emoji:row.querySelector('.tpanel-emoji').value.trim()||'🎫',label:row.querySelector('.tpanel-label').value.trim(),style:row.querySelector('.tpanel-style').value})).filter(b=>b.label).slice(0,10);
+}
+function addTicketPanelButton(){
+  const buttons=readTicketPanelButtons(); if(buttons.length>=10){toast('Puedes agregar hasta 10 opciones','error');return;}
+  buttons.push({emoji:'🎫',label:'Nueva opción',style:'secondary'});renderTicketPanelButtons(buttons);
+}
+function updateTicketPreview(){
+  const title=getVal('tk-panel-title').trim()||'Ayuda y soporte';
+  document.getElementById('tk-preview-title').textContent=title;
+  document.getElementById('tk-preview-description').textContent=getVal('tk-panel-description')||'Selecciona una opción para crear un ticket.';
+  const image=document.getElementById('tk-preview-image'), url=ticketPanelImageUrl;
+  image.src=url; image.style.display=/^https?:\/\//i.test(url)?'block':'none';
+  document.getElementById('tk-preview-buttons').innerHTML=readTicketPanelButtons().map(b=>`<button class="ticket-preview-button style-${b.style}" type="button">${esc(b.emoji)} &nbsp; ${esc(b.label)}</button>`).join('');
+}
+
+
+// ── Autoroles ─────────────────────────────────────────────────────────────────
+let arPanels = [];
+let arRoles  = [];   // cache de roles del servidor
+
+function loadArRoles(){
+  return apiFetch('/api/roles/'+GUILD).then(data=>{
+    arRoles = data.roles || [];
+  }).catch(()=>{ arRoles = []; });
+}
+
+function buildRoleOptions(selectedId){
+  if(!arRoles.length) return `<option value="${selectedId||''}">${selectedId ? '#'+selectedId : '— Cargando roles… —'}</option>`;
+  const opts = arRoles.map(r=>{
+    const hex = r.color ? '#'+r.color.toString(16).padStart(6,'0') : '#99aab5';
+    const sel = String(r.id)===String(selectedId) ? 'selected' : '';
+    return `<option value="${r.id}" data-color="${hex}" ${sel}>${esc(r.name)}</option>`;
+  });
+  return `<option value="">— Elige un rol —</option>` + opts.join('');
+}
+
+let arEditingId = null;
+
+const AR_STYLES = {
+  secondary: { label:'Gris / oscuro', cls:'style-secondary' },
+  primary:   { label:'Azul',          cls:'style-primary'   },
+  success:   { label:'Verde',         cls:'style-success'   },
+  danger:    { label:'Rojo',          cls:'style-danger'    },
+};
+
+function loadAutoroles(){
+  loadArRoles().then(()=>{
+  apiFetch('/api/autoroles/'+GUILD).then(data=>{
+    arPanels = data.panels || [];
+    renderArPanelSelect();
+    renderArPanelsTable();
+    if(arPanels.length) selectAutorolePanel();
+    else newAutorolePanel(false);
+  }).catch(()=>toast('No se pudieron cargar los autoroles','error'));
+  }); // loadArRoles
+}
+
+function renderArPanelSelect(){
+  const sel = document.getElementById('ar-panel-select');
+  sel.innerHTML = '<option value="">Nuevo panel</option>' +
+    arPanels.map(p=>`<option value="${p.id}">${esc(p.name)}</option>`).join('');
+  if(arEditingId) sel.value = String(arEditingId);
+}
+
+function selectAutorolePanel(){
+  const id = document.getElementById('ar-panel-select').value;
+  const panel = arPanels.find(p=>String(p.id)===String(id));
+  if(!panel){ newAutorolePanel(false); return; }
+  arEditingId = panel.id;
+  document.getElementById('ar-form-title').textContent = 'Editar panel: ' + panel.name;
+  document.getElementById('ar-name').value = panel.name;
+  document.getElementById('ar-title').value = panel.title;
+  document.getElementById('ar-description').value = panel.description;
+  document.getElementById('ar-image').value = panel.image_url || '';
+  const hex = '#' + (panel.color||5793266).toString(16).padStart(6,'0');
+  document.getElementById('ar-color-picker').value = hex;
+  document.getElementById('ar-color-hex').value = hex;
+  renderArButtons(panel.buttons || []);
+  updateAutorolePreview();
+}
+
+function newAutorolePanel(notify=true){
+  arEditingId = null;
+  document.getElementById('ar-panel-select').value = '';
+  document.getElementById('ar-form-title').textContent = 'Nuevo panel';
+  document.getElementById('ar-name').value = '';
+  document.getElementById('ar-title').value = '';
+  document.getElementById('ar-description').value = 'Haz clic en un botón para obtener o quitar un rol.';
+  document.getElementById('ar-image').value = '';
+  document.getElementById('ar-color-picker').value = '#5865f2';
+  document.getElementById('ar-color-hex').value = '#5865f2';
+  renderArButtons([]);
+  updateAutorolePreview();
+  if(notify) toast('Nuevo panel listo');
+}
+
+function saveAutorolePanel(){
+  const name = document.getElementById('ar-name').value.trim();
+  const title = document.getElementById('ar-title').value.trim();
+  if(!name){ toast('El nombre es obligatorio','error'); return; }
+  if(!title){ toast('El título es obligatorio','error'); return; }
+  const hex = document.getElementById('ar-color-hex').value.replace('#','');
+  const color = parseInt(hex, 16) || 5793266;
+  const buttons = readArButtons();
+  const body = {
+    name, title,
+    description: document.getElementById('ar-description').value,
+    image_url: document.getElementById('ar-image').value.trim(),
+    color, buttons,
+  };
+  const method = arEditingId ? 'PUT' : 'POST';
+  const path   = arEditingId ? `/api/autoroles/${GUILD}/${arEditingId}` : `/api/autoroles/${GUILD}`;
+  apiFetch(path, {method, body:JSON.stringify(body)})
+    .then(res=>{ arEditingId = res.id || arEditingId; toast('Panel guardado ✅'); loadAutoroles(); })
+    .catch(e=>toast(e.message||'Error al guardar','error'));
+}
+
+function deleteAutorolePanel(){
+  const id = document.getElementById('ar-panel-select').value;
+  if(!id){ toast('Selecciona un panel guardado','error'); return; }
+  if(!confirm('¿Eliminar este panel? Los mensajes ya publicados en Discord quedarán sin gestión.')) return;
+  apiFetch(`/api/autoroles/${GUILD}/${id}`, {method:'DELETE'})
+    .then(()=>{ arEditingId=null; toast('Panel eliminado'); loadAutoroles(); })
+    .catch(e=>toast(e.message||'No se pudo eliminar','error'));
+}
+
+// ── Botones de autoroles ──────────────────────────────────────────────────────
+function renderArButtons(buttons){
+  const list = document.getElementById('ar-buttons-list');
+  list.innerHTML = buttons.map((b,i)=>`
+    <div class="ticket-button-row" style="grid-template-columns:60px 1fr 1fr 90px 36px">
+      <input class="ar-emoji" type="text" maxlength="8" value="${esc(b.emoji||'')}" placeholder="🏷️" oninput="updateAutorolePreview()" aria-label="Emoji">
+      <select class="ar-role-id" aria-label="Rol" onchange="updateAutorolePreview()">${buildRoleOptions(b.role_id)}</select>
+      <input class="ar-label" type="text" maxlength="40" value="${esc(b.label||'')}" placeholder="Texto del botón" oninput="updateAutorolePreview()" aria-label="Label">
+      <select class="ar-style" onchange="updateAutorolePreview()" aria-label="Estilo">
+        ${Object.entries(AR_STYLES).map(([v,o])=>`<option value="${v}" ${b.style===v?'selected':''}>${o.label}</option>`).join('')}
+      </select>
+      <button class="btn btn-ghost btn-sm" type="button" onclick="this.closest('.ticket-button-row').remove();updateAutorolePreview()" aria-label="Quitar">×</button>
+    </div>`).join('');
+  updateAutorolePreview();
+}
+
+function addAutoroleButton(){
+  const rows = document.querySelectorAll('#ar-buttons-list .ticket-button-row');
+  if(rows.length >= 25){ toast('Máximo 25 botones por panel','error'); return; }
+  const btn = {emoji:'', role_id:'', label:'Nuevo rol', style:'secondary'};
+  renderArButtons([...readArButtons(), btn]);
+}
+
+function readArButtons(){
+  return [...document.querySelectorAll('#ar-buttons-list .ticket-button-row')].map(row=>({
+    emoji:   row.querySelector('.ar-emoji').value.trim(),
+    role_id: row.querySelector('.ar-role-id').value.trim(),
+    label:   row.querySelector('.ar-label').value.trim(),
+    style:   row.querySelector('.ar-style').value,
+  })).filter(b=>b.label && b.role_id);
+}
+
+function updateAutorolePreview(){
+  document.getElementById('ar-preview-title').textContent = document.getElementById('ar-title').value || '—';
+  document.getElementById('ar-preview-desc').textContent  = document.getElementById('ar-description').value;
+  const imgUrl = document.getElementById('ar-image').value.trim();
+  const img = document.getElementById('ar-preview-image');
+  img.src = imgUrl; img.style.display = /^https?:\/\//i.test(imgUrl) ? 'block' : 'none';
+  const buttons = readArButtons();
+  document.getElementById('ar-preview-buttons').innerHTML = buttons.map(b=>`
+    <button class="ticket-preview-button ${AR_STYLES[b.style]?.cls||''}" type="button">${esc(b.emoji)} ${esc(b.label)}</button>
+  `).join('');
+}
+
+function renderArPanelsTable(){
+  const el = document.getElementById('ar-panels-table');
+  if(!arPanels.length){ el.innerHTML='<div class="empty">No hay paneles aún. Crea uno arriba.</div>'; return; }
+  el.innerHTML = `<div style="overflow-x:auto"><table>
+    <thead><tr><th>ID</th><th>Nombre</th><th>Título</th><th>Botones</th><th>Canal</th><th></th></tr></thead>
+    <tbody>${arPanels.map(p=>`<tr>
+      <td><code>${p.id}</code></td>
+      <td><strong>${esc(p.name)}</strong></td>
+      <td>${esc(p.title)}</td>
+      <td><span class="badge">${(p.buttons||[]).length}</span></td>
+      <td>${p.channel_id?`<code>${p.channel_id}</code>`:'<span class="hint">Sin publicar</span>'}</td>
+      <td>
+        <button class="btn btn-ghost btn-sm" onclick="editArPanel(${p.id})">Editar</button>
+      </td>
+    </tr>`).join('')}
+    </tbody></table></div>`;
+}
+
+function editArPanel(id){
+  document.getElementById('ar-panel-select').value = String(id);
+  selectAutorolePanel();
+  document.querySelector('[onclick*="autoroles"]')?.scrollIntoView({behavior:'smooth', block:'start'});
+  window.scrollTo({top:0, behavior:'smooth'});
+}
+
+// Color sync
+function syncColorHex(){
+  document.getElementById('ar-color-hex').value = document.getElementById('ar-color-picker').value;
+  updateAutorolePreview();
+}
+function syncColorPicker(){
+  const hex = document.getElementById('ar-color-hex').value;
+  if(/^#[0-9a-fA-F]{6}$/.test(hex)) document.getElementById('ar-color-picker').value = hex;
+  updateAutorolePreview();
+}
+
+// ── Toast ─────────────────────────────────────────────────────────────────────
+let toastTimer;
+function toast(msg, type='success'){
+  const el=document.getElementById('toast');
+  document.getElementById('toast-msg').textContent=msg;
+  el.querySelector('.ti').textContent = type==='error'?'✕':'✓';
+  el.className='show '+type;
+  clearTimeout(toastTimer);
+  toastTimer=setTimeout(()=>el.classList.remove('show'),2600);
+}
+
+// ── Helpers ───────────────────────────────────────────────────────────────────
+function getVal(id){ return document.getElementById(id)?.value||''; }
+function setVal(id, v){ const el=document.getElementById(id); if(el) el.value=v; }
+function getCheck(id){ return document.getElementById(id)?.checked||false; }
+function setCheck(id, v){ const el=document.getElementById(id); if(el) el.checked=v; }
+function esc(s){ const d=document.createElement('div'); d.textContent=String(s||''); return d.innerHTML; }
+function fmtDate(iso){
+  if(!iso) return '—';
+  const d=new Date(iso);
+  return d.toLocaleDateString('es',{day:'2-digit',month:'short'}) + ' ' + d.toLocaleTimeString('es',{hour:'2-digit',minute:'2-digit'});
+}
+
+// Enter en login
+document.addEventListener('keydown', e=>{ if(e.key==='Enter' && document.getElementById('login-wrap').style.display!=='none') doLogin(); });
+</script>
+</body>
+</html>
