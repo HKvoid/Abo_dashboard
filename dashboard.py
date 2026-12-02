@@ -605,6 +605,9 @@ def update_autorole_panel(guild_id, panel_id):
     description = str(body.get("description", "")).strip()[:1000]
     image_url = str(body.get("image_url", "")).strip()[:1000]
     color = int(body.get("color", 5793266))
+    # Si un cliente antiguo o una petición parcial no manda botones, conservar
+    # los existentes. El dashboard actual sí manda la lista completa.
+    buttons_supplied = "buttons" in body
     buttons = body.get("buttons", [])
 
     if not name or not title:
@@ -613,41 +616,49 @@ def update_autorole_panel(guild_id, panel_id):
         return jsonify({"error": "La imagen debe ser una URL http(s)://"}), 400
 
     clean_buttons = []
-    for btn in buttons[:25]:
-        if not isinstance(btn, dict): continue
-        label = str(btn.get("label", "")).strip()[:40]
-        role_id = btn.get("role_id")
-        if label and role_id:
-            style = btn.get("style", "secondary")
-            if style not in {"primary", "secondary", "success", "danger"}: style = "secondary"
-            clean_buttons.append({
-                "role_id": int(role_id),
-                "label": label,
-                "emoji": str(btn.get("emoji", ""))[:8],
-                "style": style,
-            })
+    if buttons_supplied:
+        for btn in buttons[:25]:
+            if not isinstance(btn, dict): continue
+            label = str(btn.get("label", "")).strip()[:40]
+            role_id = btn.get("role_id")
+            if label and role_id:
+                style = btn.get("style", "secondary")
+                if style not in {"primary", "secondary", "success", "danger"}: style = "secondary"
+                clean_buttons.append({
+                    "role_id": int(role_id),
+                    "label": label,
+                    "emoji": str(btn.get("emoji", ""))[:8],
+                    "style": style,
+                })
 
     async def _update():
         async with _pool.acquire() as conn:
-            try:
-                result = await conn.execute(
-                    """UPDATE autorole_panels SET name=$1, title=$2, description=$3,
-                       color=$4, image_url=$5, updated_at=NOW()
-                       WHERE id=$6 AND guild_id=$7""",
-                    name, title, description, color, image_url, panel_id, guild_id,
-                )
-            except asyncpg.UniqueViolationError:
-                return "Ya existe un panel con ese nombre"
-            if result.endswith("0"):
-                return "Panel no encontrado"
-            # Reemplazar botones
-            await conn.execute("DELETE FROM autorole_buttons WHERE panel_id=$1", panel_id)
-            for i, btn in enumerate(clean_buttons):
-                await conn.execute(
-                    """INSERT INTO autorole_buttons (panel_id, guild_id, role_id, label, emoji, style, position)
-                       VALUES ($1,$2,$3,$4,$5,$6,$7)""",
-                    panel_id, guild_id, btn["role_id"], btn["label"], btn["emoji"], btn["style"], i,
-                )
+            async with conn.transaction():
+                try:
+                    result = await conn.execute(
+                        """UPDATE autorole_panels SET name=$1, title=$2, description=$3,
+                           color=$4, image_url=$5, updated_at=NOW()
+                           WHERE id=$6 AND guild_id=$7""",
+                        name, title, description, color, image_url, panel_id, guild_id,
+                    )
+                except asyncpg.UniqueViolationError:
+                    return "Ya existe un panel con ese nombre"
+                if result.endswith("0"):
+                    return "Panel no encontrado"
+                # Solo reemplazar botones cuando el cliente envió una lista.
+                if buttons_supplied:
+                    existing_count = await conn.fetchval(
+                        "SELECT COUNT(*) FROM autorole_buttons WHERE panel_id=$1", panel_id
+                    )
+                    if existing_count and not clean_buttons:
+                        return "La lista de botones llegó vacía; se conservaron los botones existentes"
+                    await conn.execute("DELETE FROM autorole_buttons WHERE panel_id=$1", panel_id)
+                    for i, btn in enumerate(clean_buttons):
+                        await conn.execute(
+                            """INSERT INTO autorole_buttons (panel_id, guild_id, role_id, label, emoji, style, position)
+                               VALUES ($1,$2,$3,$4,$5,$6,$7)""",
+                            panel_id, guild_id, btn["role_id"], btn["label"], btn["emoji"], btn["style"], i,
+                        )
             return None
 
     error = run_async(_update())
