@@ -154,7 +154,6 @@ tr:last-child td{border-bottom:none}
     <div class="nav-label">Módulos</div>
     <button class="nav-item" onclick="show('tickets',this)"><span>🎫</span> Tickets</button>
     <button class="nav-item" onclick="show('autoroles',this)"><span>🏷️</span> Autoroles</button>
-    <button class="nav-item" onclick="show('colors',this)"><span>🎨</span> Colores</button>
     <button class="nav-item" onclick="show('moderation',this)"><span>🛡️</span> Moderación</button>
     <button class="nav-item" onclick="show('warns',this)"><span>⚠️</span> Warns</button>
     <button class="nav-item" onclick="show('ia',this)"><span>🤖</span> IA</button>
@@ -323,24 +322,6 @@ tr:last-child td{border-bottom:none}
       </div>
     </div>
 
-    <!-- ═══ COLORES ═══ -->
-    <div class="panel" id="panel-colors">
-      <div class="section-heading">Roles de Color</div>
-      <div class="section-sub">Roles asignados en la base de datos por categoría</div>
-      <div class="card">
-        <div class="card-title">🎨 Colores de miembros</div>
-        <div id="colors-basic"><div class="empty"><div class="spinner"></div></div></div>
-      </div>
-      <div class="card">
-        <div class="card-title">💎 Colores Booster</div>
-        <div id="colors-booster"><div class="empty"><div class="spinner"></div></div></div>
-      </div>
-      <div class="card">
-        <div class="card-title">🔧 Colores Staff</div>
-        <div id="colors-staff"><div class="empty"><div class="spinner"></div></div></div>
-      </div>
-    </div>
-
     <!-- ═══ MODERACIÓN ═══ -->
     <div class="panel" id="panel-moderation">
       <div class="section-heading">Moderación</div>
@@ -447,16 +428,8 @@ tr:last-child td{border-bottom:none}
           <div><label>&nbsp;</label><button class="btn btn-primary" onclick="addRoleChip('staff')">Agregar</button></div>
         </div>
       </div>
-      <div class="card">
-        <div class="card-title">🎨 Roles de color-staff <span class="badge">ROLES_STAFF_COLOR</span></div>
-        <div class="chips" id="scolor-chips"></div>
-        <div class="form-row" style="margin-top:14px">
-          <div class="form-group"><input type="text" id="new-scolor" placeholder="Nombre exacto del rol"></div>
-          <div><label>&nbsp;</label><button class="btn btn-primary" onclick="addRoleChip('scolor')">Agregar</button></div>
-        </div>
-        <div class="actions-bar">
-          <button class="btn btn-primary" onclick="savePermisos()">Guardar permisos</button>
-        </div>
+      <div class="actions-bar">
+        <button class="btn btn-primary" onclick="savePermisos()">Guardar permisos</button>
       </div>
     </div>
 
@@ -477,7 +450,7 @@ tr:last-child td{border-bottom:none}
 <script>
 // ── State ────────────────────────────────────────────────────────────────────
 let API = '', TOKEN = '', GUILD = '';
-const TITLES = {overview:'Resumen',tickets:'Tickets',autoroles:'Autoroles',colors:'Colores',moderation:'Moderación',warns:'Warns',ia:'IA',permisos:'Permisos'};
+const TITLES = {overview:'Resumen',tickets:'Tickets',autoroles:'Autoroles',moderation:'Moderación',warns:'Warns',ia:'IA',permisos:'Permisos'};
 let warnOffset = 0, warnTotal = 0;
 const WARN_LIMIT = 20;
 let ticketRows = [];
@@ -520,7 +493,6 @@ function show(panel, btn){
   if(panel==='overview')   loadOverview();
   if(panel==='tickets')    loadTickets();
   if(panel==='autoroles')  loadAutoroles();
-  if(panel==='colors')     loadColors();
   if(panel==='moderation') loadExceptions();
   if(panel==='warns')      loadWarns();
 }
@@ -685,8 +657,7 @@ function saveIA(){
 
 function savePermisos(){
   const staff  = [...document.querySelectorAll('#staff-chips .chip')].map(c=>c.dataset.val).join(',');
-  const scolor = [...document.querySelectorAll('#scolor-chips .chip')].map(c=>c.dataset.val).join(',');
-  const data = { roles_comandos: staff, roles_staff_color: scolor };
+  const data = { roles_comandos: staff };
   apiFetch('/api/settings/'+GUILD, {method:'POST', body:JSON.stringify(data)})
     .then(()=>toast('Permisos guardados ✅'))
     .catch(()=>toast('Error al guardar','error'));
@@ -739,46 +710,6 @@ function showTicketDetails(id){
 }
 
 function closeTicketDetails(){document.getElementById('ticket-modal').classList.remove('open');}
-
-// ── Colors ────────────────────────────────────────────────────────────────────
-const COLOR_DEFS = {
-  color:{ Orange:'#E67E22',Yellow:'#F1C40F',Green:'#2ECC71',Blue:'#3498DB',Purple:'#9B59B6',Pink:'#FF69B4',Cyan:'#1ABC9C',White:'#ECF0F1',Black:'#2C3E50',Silver:'#C0C0C0',Aurora:'#00FFFF',Neon:'#39FF14',Blood:'#8B0000',Ocean:'#006994',Galaxy:'#4B0082',Forest:'#228B22' },
-  boostercolor:{ Onix:'#B76E79',Aqua:'#FFD700',Sunset:'#50C878',Ice:'#0F52BA',Amethyst:'#B57EDC' },
-  staffcolor:{ CStaff1:'#e74c3c',CStaff2:'#e67e22',CStaff3:'#f1c40f',CStaff4:'#2ecc71',CStaff5:'#3498db',CStaff6:'#9b59b6',CStaff7:'#1abc9c',CStaff8:'#ecf0f1' },
-};
-
-function loadColors(){
-  apiFetch('/api/color-roles/'+GUILD).then(data=>{
-    renderColorSection('colors-basic',   'color',        data);
-    renderColorSection('colors-booster', 'boostercolor', data);
-    renderColorSection('colors-staff',   'staffcolor',   data);
-  }).catch(()=>{
-    ['colors-basic','colors-booster','colors-staff'].forEach(id=>{
-      document.getElementById(id).innerHTML='<div class="empty">Error cargando</div>';
-    });
-  });
-}
-
-function renderColorSection(elId, cat, data){
-  const el = document.getElementById(elId);
-  const defs = COLOR_DEFS[cat] || {};
-  const saved = data[cat] || {};
-  if(!Object.keys(defs).length){ el.innerHTML='<div class="empty">Sin roles definidos</div>'; return; }
-  let html = '<div class="swatch-grid" style="margin-bottom:8px">';
-  for(const [name, hex] of Object.entries(defs)){
-    const hasRole = !!saved[name];
-    html += `<div style="text-align:center">
-      <div class="swatch ${hasRole?'on':''}" style="background:${hex}" title="${name} ${hasRole?'(asignado)':'(sin rol)'}"></div>
-      <div style="font-size:9px;color:var(--muted);margin-top:20px">${name}</div>
-    </div>`;
-  }
-  html += '</div>';
-  const unassigned = Object.keys(defs).filter(k=>!saved[k]);
-  if(unassigned.length){
-    html += `<div class="hint" style="margin-top:4px">⚠️ Sin rol Discord asignado: ${unassigned.join(', ')}. Usa <code>/create_colors</code> en Discord.</div>`;
-  }
-  el.innerHTML = html;
-}
 
 // ── Exceptions ────────────────────────────────────────────────────────────────
 function loadExceptions(){
