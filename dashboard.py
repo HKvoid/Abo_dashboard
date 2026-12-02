@@ -520,7 +520,11 @@ def get_autorole_panels(guild_id):
             "SELECT id, role_id, label, emoji, style, position FROM autorole_buttons WHERE panel_id=$1 ORDER BY position",
             item["id"]
         ))
-        item["buttons"] = [dict(b) for b in buttons]
+        # Los IDs de Discord (64 bits) se mandan como texto: JavaScript los redondea
+        # si van como número y entonces el <select> de roles ya no encuentra el rol.
+        item["buttons"] = [{**dict(b), "role_id": str(b["role_id"])} for b in buttons]
+        for key in ("channel_id", "message_id"):
+            if item.get(key) is not None: item[key] = str(item[key])
         result.append(item)
     return jsonify({"panels": result})
 
