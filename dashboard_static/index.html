@@ -833,12 +833,14 @@ function loadArRoles(){
 
 function buildRoleOptions(selectedId){
   if(!arRoles.length) return `<option value="${selectedId||''}">${selectedId ? '#'+selectedId : '— Cargando roles… —'}</option>`;
+  const known = arRoles.some(r=>String(r.id)===String(selectedId));
+  const orphan = (selectedId && !known) ? `<option value="${selectedId}" selected>⚠️ Rol #${selectedId} (no está en la lista)</option>` : '';
   const opts = arRoles.map(r=>{
     const hex = r.color ? '#'+r.color.toString(16).padStart(6,'0') : '#99aab5';
     const sel = String(r.id)===String(selectedId) ? 'selected' : '';
     return `<option value="${r.id}" data-color="${hex}" ${sel}>${esc(r.name)}</option>`;
   });
-  return `<option value="">— Elige un rol —</option>` + opts.join('');
+  return `<option value="">— Elige un rol —</option>` + orphan + opts.join('');
 }
 
 let arEditingId = null;
@@ -910,6 +912,9 @@ function saveAutorolePanel(){
   const color = parseInt(hex, 16) || 5793266;
   const buttons = readArButtons();
   const renderedRows = document.querySelectorAll('#ar-buttons-list .ticket-button-row').length;
+  if(renderedRows > buttons.length){
+    if(!confirm(`${renderedRows - buttons.length} botón(es) no tienen rol o texto y NO se van a guardar. ¿Guardar de todos modos?`)) return;
+  }
   // Nunca sobrescribir un panel existente con cero botones por una carga
   // incompleta del selector de roles o por un render intermedio del formulario.
   if(arEditingId && renderedRows > 0 && buttons.length === 0){
