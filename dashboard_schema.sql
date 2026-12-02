@@ -20,13 +20,7 @@ CREATE TABLE IF NOT EXISTS warns (
 CREATE INDEX IF NOT EXISTS idx_warns_guild_user_created
     ON warns (guild_id, user_id, created_at);
 
-CREATE TABLE IF NOT EXISTS color_roles (
-    guild_id BIGINT NOT NULL,
-    categoria TEXT NOT NULL,
-    clave TEXT NOT NULL,
-    role_id BIGINT NOT NULL,
-    PRIMARY KEY (guild_id, categoria, clave)
-);
+DROP TABLE IF EXISTS color_roles;
 
 CREATE TABLE IF NOT EXISTS purge_exceptions (
     guild_id BIGINT NOT NULL,

@@ -315,19 +315,6 @@ def delete_purge_exception(guild_id, user_id):
     return jsonify({"ok": True})
 
 
-# ── Color roles ───────────────────────────────────────────────────────────────
-@app.get("/api/color-roles/<int:guild_id>")
-@require_auth
-def get_color_roles(guild_id):
-    rows = run_async(_fetch(
-        "SELECT categoria, clave, role_id FROM color_roles WHERE guild_id=$1", guild_id
-    ))
-    result = {}
-    for r in rows:
-        result.setdefault(r["categoria"], {})[r["clave"]] = r["role_id"]
-    return jsonify(result)
-
-
 # ── Paneles de tickets ────────────────────────────────────────────────────────
 @app.get("/api/ticket-panels/<int:guild_id>")
 @require_auth
