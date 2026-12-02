@@ -978,6 +978,13 @@ function saveAutorolePanel(){
   const hex = document.getElementById('ar-color-hex').value.replace('#','');
   const color = parseInt(hex, 16) || 5793266;
   const buttons = readArButtons();
+  const renderedRows = document.querySelectorAll('#ar-buttons-list .ticket-button-row').length;
+  // Nunca sobrescribir un panel existente con cero botones por una carga
+  // incompleta del selector de roles o por un render intermedio del formulario.
+  if(arEditingId && renderedRows > 0 && buttons.length === 0){
+    toast('No se guardó: revisa los roles de los botones antes de continuar','error');
+    return;
+  }
   const body = {
     name, title,
     description: document.getElementById('ar-description').value,
