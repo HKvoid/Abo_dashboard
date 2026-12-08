@@ -124,20 +124,21 @@ tr:last-child td{border-bottom:none}
   <div class="login-card">
     <div style="font-size:32px;margin-bottom:12px">🤖</div>
     <h2>Abo Dashboard</h2>
-    <p>Ingresa el token de acceso y el Guild ID del servidor</p>
+    <p>Vincula tu cuenta de Discord para ver tus servidores autorizados.</p><button class="btn btn-primary" style="width:100%;margin-bottom:14px" onclick="loginDiscord()">Continuar con Discord</button><div class="hint" style="text-align:center;margin-bottom:14px">o usa el acceso técnico antiguo</div>
     <div class="form-group">
-      <label>DASHBOARD_SECRET</label>
+      <label>Token técnico</label>
       <input type="password" id="li-token" placeholder="tu-token-secreto">
     </div>
     <div class="form-group">
       <label>Guild ID</label>
       <input type="text" id="li-guild" placeholder="123456789012345678">
+      <select id="li-guild-select" style="display:none"><option value="">Selecciona un servidor</option></select>
     </div>
     <div class="form-group">
       <label>URL de la API (opcional; por defecto usa esta misma página)</label>
       <input type="text" id="li-url" placeholder="https://tu-dashboard.onrender.com">
     </div>
-    <button class="btn btn-primary" style="width:100%" onclick="doLogin()">Entrar</button>
+    <button class="btn btn-primary" style="width:100%" onclick="doLogin()">Entrar con token</button>
     <div id="li-err" style="color:var(--red);font-size:12px;margin-top:10px;display:none"></div>
   </div>
 </div>
@@ -461,11 +462,15 @@ const WARN_LIMIT = 20;
 let ticketRows = [];
 
 // ── Auth ─────────────────────────────────────────────────────────────────────
+function loginDiscord(){ location.href=API+'/auth/discord'; }
+function enterWithSession(){ const select=document.getElementById('li-guild-select'); GUILD=select.value; if(!GUILD){showLoginErr('Selecciona un servidor');return;} TOKEN=''; sessionStorage.setItem('aboDashboard',JSON.stringify({API,GUILD,oauth:true})); finishLogin(); }
+function finishLogin(){ document.getElementById('login-wrap').style.display='none'; document.getElementById('app-wrap').style.display=''; document.getElementById('sb-guild').textContent='Guild '+GUILD; document.getElementById('tb-guild').textContent='Guild '+GUILD; initDashboard(); }
 function doLogin(){
   API   = (document.getElementById('li-url').value.trim().replace(/\/$/,'') || window.location.origin);
   TOKEN = document.getElementById('li-token').value.trim();
   GUILD = document.getElementById('li-guild').value.trim();
   if(!GUILD || !API){ showLoginErr('Completa todos los campos'); return; }
+  sessionStorage.setItem('aboDashboard', JSON.stringify({API,TOKEN,GUILD}));
 
   apiFetch('/api/stats/'+GUILD)
     .then(()=>{
@@ -477,8 +482,9 @@ function doLogin(){
     })
     .catch(()=>showLoginErr('No se pudo conectar. Revisa la URL, el token y el Guild ID.'));
 }
+function loadOAuthSession(){ fetch('/api/session').then(r=>r.json()).then(info=>{ if(!info.authenticated)return; API=window.location.origin; return fetch('/api/discord/guilds').then(r=>r.json()); }).then(data=>{ if(!data)return; const sel=document.getElementById('li-guild-select'); sel.innerHTML='<option value="">Selecciona un servidor</option>'+(data.guilds||[]).map(g=>`<option value="${esc(g.id)}">${esc(g.name)}</option>`).join(''); document.querySelector('#login-wrap p').textContent='Elige un servidor donde tienes permisos y Abo está instalado.'; document.querySelector('#login-wrap button.btn-primary').textContent='Entrar al dashboard'; document.querySelector('#login-wrap button.btn-primary').onclick=enterWithSession; document.getElementById('li-token').parentElement.style.display='none'; document.getElementById('li-guild').style.display='none'; document.getElementById('li-guild-select').style.display='block'; }).catch(()=>{}); }
 function showLoginErr(m){ const e=document.getElementById('li-err'); e.textContent=m; e.style.display='block'; }
-function logout(){ location.reload(); }
+function logout(){ fetch('/auth/logout').finally(()=>{ sessionStorage.removeItem('aboDashboard'); location.reload(); }); }
 
 // ── API helper ───────────────────────────────────────────────────────────────
 async function apiFetch(path, opts={}){
@@ -496,7 +502,7 @@ function show(panel, btn){
   btn.classList.add('active');
   document.getElementById('topbar-title').textContent = TITLES[panel]||panel;
   if(panel==='overview')   loadOverview();
-  if(panel==='tickets')    loadTickets();
+  if(panel==='tickets')    { loadTickets(); loadTicketPanels(); }
   if(panel==='autoroles')  loadAutoroles();
   if(panel==='moderation') loadExceptions();
   if(panel==='warns')      loadWarns();
@@ -555,7 +561,13 @@ function loadOverview(){
 // ── Settings ──────────────────────────────────────────────────────────────────
 function loadSettings(){
   apiFetch('/api/settings/'+GUILD).then(s=>{
-  }).catch(()=>{});
+    setVal('tk-cat', s.ticket_category_id||''); setVal('tk-role', s.ticket_staff_role_id||''); setVal('tk-log', s.ticket_log_channel_id||'');
+    setCheck('am-timeout-en', s.am_timeout_enabled !== 'false'); setCheck('am-ban-en', s.am_ban_enabled !== 'false');
+    setVal('am-timeout-n', s.am_timeout_warns||'3'); setVal('am-ban-n', s.am_ban_warns||'5');
+    setVal('ia-prompt', s.ia_system_prompt||getVal('ia-prompt')); setVal('ia-model', s.ia_model||getVal('ia-model'));
+    setVal('ia-temp', s.ia_temperature||'0.9'); setVal('ia-tokens', s.ia_max_tokens||'500'); setVal('ia-history', s.ia_history_limit||'30');
+    renderChips('staff-chips', (s.roles_comandos||'').split(',').map(v=>v.trim()).filter(Boolean), 'staff');
+  }).catch(()=>toast('No se pudieron cargar los ajustes','error'));
 }
 
 function saveTicketConfig(){
@@ -679,7 +691,7 @@ function savePermisos(){
 
 function clearMemory(){
   if(!confirm('¿Borrar TODA la memoria de IA? Esto elimina el historial de todos los usuarios.')) return;
-  apiFetch('/api/memory/all', {method:'DELETE'})
+  apiFetch('/api/memory/all/'+GUILD, {method:'DELETE'})
     .then(()=>{ toast('Memoria borrada','error'); loadOverview(); })
     .catch(()=>toast('Error','error'));
 }
@@ -706,7 +718,7 @@ function filterTicketRows(){
   const rows = ticketRows.filter(t=>!q||[t.id,t.opener_id,t.title,t.details,t.claimed_by,t.closed_by].some(v=>String(v||'').toLowerCase().includes(q)));
   if(!rows.length){ el.innerHTML=`<div class="empty">${ticketRows.length?'No hay tickets que coincidan con la búsqueda':'Sin tickets para este filtro'}</div>`; return; }
   el.innerHTML = `<div style="overflow-x:auto"><table><thead><tr><th>Ticket</th><th>Solicitante</th><th>Asunto</th><th>Asignación</th><th>Estado</th><th>Creado</th></tr></thead><tbody>
-    ${rows.map(t=>`<tr class="ticket-row" onclick="showTicketDetails(${Number(t.id)})" title="Ver detalles">
+    ${rows.map(t=>`<tr class="ticket-row" onclick="showTicketDetails('${t.id}')" title="Ver detalles">
       <td><code>#${Number(t.id)}</code></td><td><code>${esc(t.opener_id)}</code></td><td>${esc(t.title||'Sin título')}</td>
       <td>${t.claimed_by?`<code>${esc(t.claimed_by)}</code>`:'<span class="hint">Sin asignar</span>'}</td>
       <td><span class="tag tag-${t.status==='open'?'open':'closed'}">${t.status==='open'?'Abierto':'Cerrado'}</span></td><td>${fmtDate(t.created_at)}</td>
@@ -715,7 +727,7 @@ function filterTicketRows(){
 }
 
 function showTicketDetails(id){
-  const t=ticketRows.find(x=>Number(x.id)===Number(id)); if(!t)return;
+  const t=ticketRows.find(x=>String(x.id)===String(id)); if(!t)return;
   document.getElementById('ticket-modal-title').textContent=`Ticket #${t.id} · ${t.status==='open'?'Abierto':'Cerrado'}`;
   document.getElementById('ticket-modal-subtitle').textContent=`Creado ${fmtDate(t.created_at)}`;
   document.getElementById('ticket-modal-details').textContent=t.details||'Este ticket no contiene detalles adicionales.';
@@ -736,7 +748,7 @@ function loadExceptions(){
         <td>${esc(e.razon)}</td>
         <td><code>${e.added_by}</code></td>
         <td>${fmtDate(e.created_at)}</td>
-        <td><button class="btn btn-danger btn-sm" onclick="deleteException(${e.user_id})">Quitar</button></td>
+        <td><button class="btn btn-danger btn-sm" onclick="deleteException('${e.user_id}')">Quitar</button></td>
       </tr>`).join('')}
     </tbody></table>`;
   }).catch(()=>{ document.getElementById('exc-list').innerHTML='<div class="empty">Error</div>'; });
@@ -745,8 +757,8 @@ function loadExceptions(){
 function addException(){
   const uid    = getVal('exc-uid').trim();
   const reason = getVal('exc-reason').trim() || 'Agregado desde dashboard';
-  if(!uid || isNaN(uid)){ toast('ID de usuario inválido','error'); return; }
-  apiFetch('/api/purge-exceptions/'+GUILD, {method:'POST', body:JSON.stringify({user_id:parseInt(uid), razon:reason, added_by:0})})
+  if(!/^\d{15,20}$/.test(uid)){ toast('ID de usuario inválido','error'); return; }
+  apiFetch('/api/purge-exceptions/'+GUILD, {method:'POST', body:JSON.stringify({user_id:uid, razon:reason, added_by:'0'})})
     .then(()=>{ toast('Excepción agregada ✅'); setVal('exc-uid',''); setVal('exc-reason',''); loadExceptions(); })
     .catch(()=>toast('Error al agregar','error'));
 }
@@ -776,7 +788,7 @@ function loadWarns(){
           <td>${esc(w.reason)}</td>
           <td><code>${w.moderator_id}</code></td>
           <td>${fmtDate(w.created_at)}</td>
-          <td><button class="btn btn-danger btn-sm" onclick="deleteWarn(${w.id})">Quitar</button></td>
+          <td><button class="btn btn-danger btn-sm" onclick="deleteWarn('${w.id}')">Quitar</button></td>
         </tr>`).join('')}
       </tbody></table>`;
     }
@@ -789,7 +801,7 @@ function loadWarns(){
 function warnPage(dir){ warnOffset=Math.max(0,warnOffset+dir*WARN_LIMIT); loadWarns(); }
 
 function deleteWarn(id){
-  apiFetch('/api/warns/'+id, {method:'DELETE'})
+  apiFetch('/api/warns/'+GUILD+'/'+id, {method:'DELETE'})
     .then(()=>{ toast('Warn eliminado','error'); loadWarns(); loadOverview(); })
     .catch(()=>toast('Error','error'));
 }
@@ -1053,13 +1065,25 @@ function getVal(id){ return document.getElementById(id)?.value||''; }
 function setVal(id, v){ const el=document.getElementById(id); if(el) el.value=v; }
 function getCheck(id){ return document.getElementById(id)?.checked||false; }
 function setCheck(id, v){ const el=document.getElementById(id); if(el) el.checked=v; }
-function esc(s){ const d=document.createElement('div'); d.textContent=String(s||''); return d.innerHTML; }
+function esc(s){ return String(s??'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/\"/g,'&quot;').replace(/'/g,'&#39;'); }
 function uptimeText(value){ if(!value)return '—'; const ms=Math.max(0,Date.now()-new Date(value).getTime()), sec=Math.floor(ms/1000), d=Math.floor(sec/86400), h=Math.floor(sec%86400/3600), m=Math.floor(sec%3600/60); return `${d?d+'d ':''}${h}h ${m}m`; }
 function fmtDate(iso){
   if(!iso) return '—';
   const d=new Date(iso);
   return d.toLocaleDateString('es',{day:'2-digit',month:'short'}) + ' ' + d.toLocaleTimeString('es',{hour:'2-digit',minute:'2-digit'});
 }
+
+loadOAuthSession();
+
+// Restaurar sesión local en recargas, sin exponerla fuera del navegador.
+try {
+  const saved=JSON.parse(sessionStorage.getItem('aboDashboard')||'null');
+  if(saved?.API && saved?.TOKEN && saved?.GUILD){
+    API=saved.API; TOKEN=saved.TOKEN; GUILD=saved.GUILD;
+    document.getElementById('li-url').value=API; document.getElementById('li-token').value=TOKEN; document.getElementById('li-guild').value=GUILD;
+    apiFetch('/api/stats/'+GUILD).then(()=>{ document.getElementById('login-wrap').style.display='none'; document.getElementById('app-wrap').style.display=''; document.getElementById('sb-guild').textContent='Guild '+GUILD; document.getElementById('tb-guild').textContent='Guild '+GUILD; initDashboard(); }).catch(()=>sessionStorage.removeItem('aboDashboard'));
+  }
+} catch (_) { sessionStorage.removeItem('aboDashboard'); }
 
 // Enter en login
 document.addEventListener('keydown', e=>{ if(e.key==='Enter' && document.getElementById('login-wrap').style.display!=='none') doLogin(); });
