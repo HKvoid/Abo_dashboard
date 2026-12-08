@@ -124,21 +124,8 @@ tr:last-child td{border-bottom:none}
   <div class="login-card">
     <div style="font-size:32px;margin-bottom:12px">🤖</div>
     <h2>Abo Dashboard</h2>
-    <p>Vincula tu cuenta de Discord para ver tus servidores autorizados.</p><button class="btn btn-primary" style="width:100%;margin-bottom:14px" onclick="loginDiscord()">Continuar con Discord</button><div class="hint" style="text-align:center;margin-bottom:14px">o usa el acceso técnico antiguo</div>
-    <div class="form-group">
-      <label>Token técnico</label>
-      <input type="password" id="li-token" placeholder="tu-token-secreto">
-    </div>
-    <div class="form-group">
-      <label>Guild ID</label>
-      <input type="text" id="li-guild" placeholder="123456789012345678">
-      <select id="li-guild-select" style="display:none"><option value="">Selecciona un servidor</option></select>
-    </div>
-    <div class="form-group">
-      <label>URL de la API (opcional; por defecto usa esta misma página)</label>
-      <input type="text" id="li-url" placeholder="https://tu-dashboard.onrender.com">
-    </div>
-    <button class="btn btn-primary" style="width:100%" onclick="doLogin()">Entrar con token</button>
+    <p>Vincula tu cuenta de Discord para ver tus servidores autorizados.</p><button class="btn btn-primary" style="width:100%;margin-bottom:14px" onclick="loginDiscord()">Continuar con Discord</button>
+    <select id="li-guild-select" style="display:none"><option value="">Selecciona un servidor</option></select>
     <div id="li-err" style="color:var(--red);font-size:12px;margin-top:10px;display:none"></div>
   </div>
 </div>
@@ -455,7 +442,7 @@ tr:last-child td{border-bottom:none}
 
 <script>
 // ── State ────────────────────────────────────────────────────────────────────
-let API = '', TOKEN = '', GUILD = '';
+let API = '', GUILD = '';
 const TITLES = {overview:'Resumen',tickets:'Tickets',autoroles:'Autoroles',moderation:'Moderación',warns:'Warns',ia:'IA',permisos:'Permisos'};
 let warnOffset = 0, warnTotal = 0;
 const WARN_LIMIT = 20;
@@ -463,32 +450,15 @@ let ticketRows = [];
 
 // ── Auth ─────────────────────────────────────────────────────────────────────
 function loginDiscord(){ location.href=API+'/auth/discord'; }
-function enterWithSession(){ const select=document.getElementById('li-guild-select'); GUILD=select.value; if(!GUILD){showLoginErr('Selecciona un servidor');return;} TOKEN=''; sessionStorage.setItem('aboDashboard',JSON.stringify({API,GUILD,oauth:true})); finishLogin(); }
+function enterWithSession(){ const select=document.getElementById('li-guild-select'); GUILD=select.value; if(!GUILD){showLoginErr('Selecciona un servidor');return;} sessionStorage.setItem('aboDashboard',JSON.stringify({API,GUILD,oauth:true})); finishLogin(); }
 function finishLogin(){ document.getElementById('login-wrap').style.display='none'; document.getElementById('app-wrap').style.display=''; document.getElementById('sb-guild').textContent='Guild '+GUILD; document.getElementById('tb-guild').textContent='Guild '+GUILD; initDashboard(); }
-function doLogin(){
-  API   = (document.getElementById('li-url').value.trim().replace(/\/$/,'') || window.location.origin);
-  TOKEN = document.getElementById('li-token').value.trim();
-  GUILD = document.getElementById('li-guild').value.trim();
-  if(!GUILD || !API){ showLoginErr('Completa todos los campos'); return; }
-  sessionStorage.setItem('aboDashboard', JSON.stringify({API,TOKEN,GUILD}));
-
-  apiFetch('/api/stats/'+GUILD)
-    .then(()=>{
-      document.getElementById('login-wrap').style.display='none';
-      document.getElementById('app-wrap').style.display='';
-      document.getElementById('sb-guild').textContent = 'Guild '+GUILD;
-      document.getElementById('tb-guild').textContent = 'Guild '+GUILD;
-      initDashboard();
-    })
-    .catch(()=>showLoginErr('No se pudo conectar. Revisa la URL, el token y el Guild ID.'));
-}
-function loadOAuthSession(){ fetch('/api/session').then(r=>r.json()).then(info=>{ if(!info.authenticated)return; API=window.location.origin; return fetch('/api/discord/guilds').then(r=>r.json()); }).then(data=>{ if(!data)return; const sel=document.getElementById('li-guild-select'); sel.innerHTML='<option value="">Selecciona un servidor</option>'+(data.guilds||[]).map(g=>`<option value="${esc(g.id)}">${esc(g.name)}</option>`).join(''); document.querySelector('#login-wrap p').textContent='Elige un servidor donde tienes permisos y Abo está instalado.'; document.querySelector('#login-wrap button.btn-primary').textContent='Entrar al dashboard'; document.querySelector('#login-wrap button.btn-primary').onclick=enterWithSession; document.getElementById('li-token').parentElement.style.display='none'; document.getElementById('li-guild').style.display='none'; document.getElementById('li-guild-select').style.display='block'; }).catch(()=>{}); }
+function loadOAuthSession(){ fetch('/api/session').then(r=>r.json()).then(info=>{ if(!info.authenticated)return; API=window.location.origin; return fetch('/api/discord/guilds').then(r=>r.json()); }).then(data=>{ if(!data)return; const sel=document.getElementById('li-guild-select'); sel.innerHTML='<option value="">Selecciona un servidor</option>'+(data.guilds||[]).map(g=>`<option value="${esc(g.id)}">${esc(g.name)}</option>`).join(''); document.querySelector('#login-wrap p').textContent='Elige un servidor donde tienes permisos y Abo está instalado.'; document.querySelector('#login-wrap button.btn-primary').textContent='Entrar al dashboard'; document.querySelector('#login-wrap button.btn-primary').onclick=enterWithSession; sel.style.display='block'; }).catch(()=>{}); }
 function showLoginErr(m){ const e=document.getElementById('li-err'); e.textContent=m; e.style.display='block'; }
 function logout(){ fetch('/auth/logout').finally(()=>{ sessionStorage.removeItem('aboDashboard'); location.reload(); }); }
 
 // ── API helper ───────────────────────────────────────────────────────────────
 async function apiFetch(path, opts={}){
-  const headers = {'X-Dashboard-Token': TOKEN, 'Content-Type':'application/json', ...(opts.headers||{})};
+  const headers = {'Content-Type':'application/json', ...(opts.headers||{})};
   const res = await fetch(API+path, {...opts, headers});
   if(!res.ok) throw new Error(await res.text());
   return res.json();
@@ -635,12 +605,12 @@ function chooseTicketPanelImage(input){
 }
 async function uploadTicketPanelImage(panelId){
   const body=new FormData(); body.append('image',ticketPanelImageFile);
-  const response=await fetch(`${API}/api/ticket-panels/${GUILD}/${panelId}/image`,{method:'POST',headers:{'X-Dashboard-Token':TOKEN},body});
+  const response=await fetch(`${API}/api/ticket-panels/${GUILD}/${panelId}/image`,{method:'POST',body});
   const data=await response.json(); if(!response.ok)throw new Error(data.error||'No se pudo subir la imagen');
   ticketPanelImageFile=null; ticketPanelImageUrl=data.url; ticketPanelImageDelete=false;
 }
 async function deleteTicketPanelImage(panelId){
-  const response=await fetch(`${API}/api/ticket-panels/${GUILD}/${panelId}/image`,{method:'DELETE',headers:{'X-Dashboard-Token':TOKEN}});
+  const response=await fetch(`${API}/api/ticket-panels/${GUILD}/${panelId}/image`,{method:'DELETE'});
   const data=await response.json(); if(!response.ok)throw new Error(data.error||'No se pudo quitar la imagen');
   ticketPanelImageDelete=false; ticketPanelImageUrl='';
 }
@@ -1075,18 +1045,10 @@ function fmtDate(iso){
 
 loadOAuthSession();
 
-// Restaurar sesión local en recargas, sin exponerla fuera del navegador.
-try {
-  const saved=JSON.parse(sessionStorage.getItem('aboDashboard')||'null');
-  if(saved?.API && saved?.TOKEN && saved?.GUILD){
-    API=saved.API; TOKEN=saved.TOKEN; GUILD=saved.GUILD;
-    document.getElementById('li-url').value=API; document.getElementById('li-token').value=TOKEN; document.getElementById('li-guild').value=GUILD;
-    apiFetch('/api/stats/'+GUILD).then(()=>{ document.getElementById('login-wrap').style.display='none'; document.getElementById('app-wrap').style.display=''; document.getElementById('sb-guild').textContent='Guild '+GUILD; document.getElementById('tb-guild').textContent='Guild '+GUILD; initDashboard(); }).catch(()=>sessionStorage.removeItem('aboDashboard'));
-  }
-} catch (_) { sessionStorage.removeItem('aboDashboard'); }
+// La sesión OAuth se conserva mediante la cookie segura de Flask.
 
 // Enter en login
-document.addEventListener('keydown', e=>{ if(e.key==='Enter' && document.getElementById('login-wrap').style.display!=='none') doLogin(); });
+
 </script>
 </body>
 </html>
