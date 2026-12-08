@@ -45,6 +45,16 @@ CREATE TABLE IF NOT EXISTS guild_settings (
     PRIMARY KEY (guild_id, setting_key)
 );
 
+CREATE TABLE IF NOT EXISTS bot_status (
+    id SMALLINT PRIMARY KEY DEFAULT 1 CHECK (id = 1),
+    version TEXT NOT NULL DEFAULT '2.0',
+    online BOOLEAN NOT NULL DEFAULT FALSE,
+    guild_count INTEGER NOT NULL DEFAULT 0,
+    user_count BIGINT NOT NULL DEFAULT 0,
+    started_at TIMESTAMPTZ,
+    last_seen TIMESTAMPTZ
+);
+
 CREATE TABLE IF NOT EXISTS tickets (
     id BIGSERIAL PRIMARY KEY,
     guild_id BIGINT NOT NULL,
@@ -84,180 +94,21 @@ CREATE TABLE IF NOT EXISTS ticket_panels (
 ALTER TABLE ticket_panels ADD COLUMN IF NOT EXISTS image_url TEXT NOT NULL DEFAULT '';
 CREATE INDEX IF NOT EXISTS idx_ticket_panels_guild ON ticket_panels (guild_id, updated_at DESC);
 
-CREATE TABLE IF NOT EXISTS card_catalog (
-    slug TEXT PRIMARY KEY,
-    name TEXT NOT NULL,
-    rarity TEXT NOT NULL,
-    image_file TEXT NOT NULL,
-    drop_weight INTEGER NOT NULL DEFAULT 100,
-    base_value INTEGER NOT NULL DEFAULT 100,
-    active BOOLEAN NOT NULL DEFAULT TRUE,
-    emoji_name TEXT NOT NULL DEFAULT '',
-    emoji_id TEXT NOT NULL DEFAULT '',
-    image_mime TEXT NOT NULL DEFAULT '',
-    image_data BYTEA,
-    set_slug TEXT NOT NULL DEFAULT 'original',
-    description TEXT NOT NULL DEFAULT '',
-    stats JSONB NOT NULL DEFAULT '{}'::jsonb,
-    tags TEXT[] NOT NULL DEFAULT ARRAY[]::TEXT[],
-    embed_color INTEGER NOT NULL DEFAULT 5793266,
-    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
-);
-ALTER TABLE card_catalog ADD COLUMN IF NOT EXISTS set_slug TEXT NOT NULL DEFAULT 'original';
-ALTER TABLE card_catalog ADD COLUMN IF NOT EXISTS emoji_name TEXT NOT NULL DEFAULT '';
-ALTER TABLE card_catalog ADD COLUMN IF NOT EXISTS emoji_id TEXT NOT NULL DEFAULT '';
-ALTER TABLE card_catalog ADD COLUMN IF NOT EXISTS image_mime TEXT NOT NULL DEFAULT '';
-ALTER TABLE card_catalog ADD COLUMN IF NOT EXISTS image_data BYTEA;
-ALTER TABLE card_catalog ADD COLUMN IF NOT EXISTS description TEXT NOT NULL DEFAULT '';
-ALTER TABLE card_catalog ADD COLUMN IF NOT EXISTS stats JSONB NOT NULL DEFAULT '{}'::jsonb;
-ALTER TABLE card_catalog ADD COLUMN IF NOT EXISTS tags TEXT[] NOT NULL DEFAULT ARRAY[]::TEXT[];
-ALTER TABLE card_catalog ADD COLUMN IF NOT EXISTS embed_color INTEGER NOT NULL DEFAULT 5793266;
-
-
-CREATE TABLE IF NOT EXISTS card_sets (
-    slug TEXT PRIMARY KEY,
-    name TEXT NOT NULL,
-    description TEXT NOT NULL DEFAULT '',
-    reward_coins INTEGER NOT NULL DEFAULT 0,
-    active BOOLEAN NOT NULL DEFAULT TRUE,
-    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
-);
-INSERT INTO card_sets (slug,name,description,reward_coins)
-VALUES ('original','Colección Original','Las primeras cartas de Abo Cards.',250)
-ON CONFLICT (slug) DO NOTHING;
-
-CREATE TABLE IF NOT EXISTS card_wallets (
-    guild_id BIGINT NOT NULL,
-    user_id BIGINT NOT NULL,
-    coins BIGINT NOT NULL DEFAULT 500 CHECK (coins >= 0),
-    daily_claimed_at TIMESTAMPTZ,
-    daily_streak INTEGER NOT NULL DEFAULT 0,
-    xp BIGINT NOT NULL DEFAULT 0,
-    level INTEGER NOT NULL DEFAULT 1,
-    pity_rare INTEGER NOT NULL DEFAULT 0,
-    pity_epic INTEGER NOT NULL DEFAULT 0,
-    packs_opened INTEGER NOT NULL DEFAULT 0,
-    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-    updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-    PRIMARY KEY (guild_id, user_id)
-);
-
-ALTER TABLE card_wallets ADD COLUMN IF NOT EXISTS xp BIGINT NOT NULL DEFAULT 0;
-ALTER TABLE card_wallets ADD COLUMN IF NOT EXISTS level INTEGER NOT NULL DEFAULT 1;
-ALTER TABLE card_wallets ADD COLUMN IF NOT EXISTS pity_rare INTEGER NOT NULL DEFAULT 0;
-ALTER TABLE card_wallets ADD COLUMN IF NOT EXISTS pity_epic INTEGER NOT NULL DEFAULT 0;
-ALTER TABLE card_wallets ADD COLUMN IF NOT EXISTS packs_opened INTEGER NOT NULL DEFAULT 0;
-
-CREATE TABLE IF NOT EXISTS card_set_claims (
-    guild_id BIGINT NOT NULL,
-    user_id BIGINT NOT NULL,
-    set_slug TEXT NOT NULL,
-    claimed_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-    PRIMARY KEY (guild_id,user_id,set_slug)
-);
-
-CREATE TABLE IF NOT EXISTS card_message_templates (
-    guild_id BIGINT NOT NULL,
-    message_key TEXT NOT NULL,
-    title TEXT NOT NULL,
-    description TEXT NOT NULL,
-    color INTEGER NOT NULL DEFAULT 5793266,
-    updated_by BIGINT,
-    updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-    PRIMARY KEY (guild_id, message_key)
-);
-
-CREATE TABLE IF NOT EXISTS card_admin_audit (
-    id BIGSERIAL PRIMARY KEY,
-    guild_id BIGINT NOT NULL,
-    actor_id BIGINT NOT NULL,
-    action TEXT NOT NULL,
-    target_id BIGINT,
-    card_slug TEXT,
-    quantity INTEGER,
-    coins BIGINT,
-    details JSONB NOT NULL DEFAULT '{}'::jsonb,
-    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
-);
-
-CREATE TABLE IF NOT EXISTS card_inventory (
-    guild_id BIGINT NOT NULL,
-    user_id BIGINT NOT NULL,
-    card_slug TEXT NOT NULL REFERENCES card_catalog(slug),
-    quantity INTEGER NOT NULL DEFAULT 0 CHECK (quantity >= 0),
-    first_obtained_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-    PRIMARY KEY (guild_id, user_id, card_slug)
-);
-CREATE INDEX IF NOT EXISTS idx_card_inventory_user ON card_inventory (guild_id, user_id, quantity DESC);
-
-CREATE TABLE IF NOT EXISTS card_market_listings (
-    id BIGSERIAL PRIMARY KEY,
-    guild_id BIGINT NOT NULL,
-    seller_id BIGINT NOT NULL,
-    card_slug TEXT NOT NULL REFERENCES card_catalog(slug),
-    quantity INTEGER NOT NULL CHECK (quantity > 0),
-    remaining INTEGER NOT NULL CHECK (remaining >= 0),
-    price_each BIGINT NOT NULL CHECK (price_each > 0),
-    status TEXT NOT NULL DEFAULT 'active' CHECK (status IN ('active','sold','cancelled')),
-    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
-);
-CREATE INDEX IF NOT EXISTS idx_card_market_active ON card_market_listings (guild_id, status, created_at DESC);
-
-CREATE TABLE IF NOT EXISTS card_trades (
-    id BIGSERIAL PRIMARY KEY,
-    guild_id BIGINT NOT NULL,
-    sender_id BIGINT NOT NULL,
-    receiver_id BIGINT NOT NULL,
-    offered_slug TEXT NOT NULL REFERENCES card_catalog(slug),
-    offered_quantity INTEGER NOT NULL CHECK (offered_quantity > 0),
-    requested_slug TEXT NOT NULL REFERENCES card_catalog(slug),
-    requested_quantity INTEGER NOT NULL CHECK (requested_quantity > 0),
-    status TEXT NOT NULL DEFAULT 'completed' CHECK (status IN ('completed','cancelled')),
-    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
-);
-
-CREATE TABLE IF NOT EXISTS card_trade_sessions (
-    id BIGSERIAL PRIMARY KEY,
-    guild_id BIGINT NOT NULL,
-    user_a BIGINT NOT NULL,
-    user_b BIGINT NOT NULL,
-    channel_id BIGINT,
-    offer_a JSONB NOT NULL DEFAULT '{}'::jsonb,
-    offer_b JSONB NOT NULL DEFAULT '{}'::jsonb,
-    status TEXT NOT NULL DEFAULT 'completed' CHECK (status IN ('active','completed','cancelled')),
-    confirmed_a BOOLEAN NOT NULL DEFAULT FALSE,
-    confirmed_b BOOLEAN NOT NULL DEFAULT FALSE,
-    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-    completed_at TIMESTAMPTZ
-);
-ALTER TABLE card_trade_sessions DROP CONSTRAINT IF EXISTS card_trade_sessions_status_check;
-ALTER TABLE card_trade_sessions ADD CONSTRAINT card_trade_sessions_status_check CHECK (status IN ('active','completed','cancelled'));
-ALTER TABLE card_trade_sessions ADD COLUMN IF NOT EXISTS channel_id BIGINT;
-ALTER TABLE card_trade_sessions ADD COLUMN IF NOT EXISTS confirmed_a BOOLEAN NOT NULL DEFAULT FALSE;
-ALTER TABLE card_trade_sessions ADD COLUMN IF NOT EXISTS confirmed_b BOOLEAN NOT NULL DEFAULT FALSE;
-CREATE INDEX IF NOT EXISTS idx_card_trade_sessions_active ON card_trade_sessions (guild_id, channel_id) WHERE status='active';
-CREATE INDEX IF NOT EXISTS idx_card_trade_sessions_guild ON card_trade_sessions (guild_id, created_at DESC);
+-- Limpieza única de tablas experimentales retiradas.
+DO $$
+DECLARE t RECORD;
+BEGIN
+    FOR t IN SELECT tablename FROM pg_tables WHERE schemaname = current_schema() AND tablename LIKE 'card_%' LOOP
+        EXECUTE format('DROP TABLE IF EXISTS %I CASCADE', t.tablename);
+    END LOOP;
+    DROP FUNCTION IF EXISTS normalize_card_global_guild() CASCADE;
+END $$;
 
 CREATE TABLE IF NOT EXISTS schema_migrations (
     migration_key TEXT PRIMARY KEY,
     applied_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
--- Evoluciones de cartas (espejo del bot)
-CREATE TABLE IF NOT EXISTS card_evolutions (
-    base_slug      TEXT PRIMARY KEY REFERENCES card_catalog(slug),
-    cost_coins     INTEGER NOT NULL DEFAULT 100,
-    cost_copies    INTEGER NOT NULL DEFAULT 2,
-    stat_boost_pct INTEGER NOT NULL DEFAULT 25,
-    max_level      INTEGER NOT NULL DEFAULT 5,
-    created_at     TIMESTAMPTZ NOT NULL DEFAULT NOW()
-);
--- Migración: tablas creadas con la versión anterior del esquema
-ALTER TABLE card_evolutions DROP COLUMN IF EXISTS evolved_slug;
-ALTER TABLE card_evolutions ADD COLUMN IF NOT EXISTS stat_boost_pct INTEGER NOT NULL DEFAULT 25;
-ALTER TABLE card_evolutions ADD COLUMN IF NOT EXISTS max_level INTEGER NOT NULL DEFAULT 5;
-
--- Autoroles (paneles con botones de rol)
 CREATE TABLE IF NOT EXISTS autorole_panels (
     id BIGSERIAL PRIMARY KEY,
     guild_id BIGINT NOT NULL,

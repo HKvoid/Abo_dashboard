@@ -87,6 +87,11 @@ async def _init_pool_inner():
     )
     async with _pool.acquire() as connection:
         await connection.execute(ABO_SCHEMA)
+        await connection.execute("""CREATE TABLE IF NOT EXISTS bot_status (
+            id SMALLINT PRIMARY KEY DEFAULT 1 CHECK (id = 1), version TEXT NOT NULL DEFAULT '2.0',
+            online BOOLEAN NOT NULL DEFAULT FALSE, guild_count INTEGER NOT NULL DEFAULT 0,
+            user_count BIGINT NOT NULL DEFAULT 0, started_at TIMESTAMPTZ, last_seen TIMESTAMPTZ
+        )""")
         await connection.execute("""CREATE TABLE IF NOT EXISTS dashboard_uploads (
             guild_id BIGINT NOT NULL, kind TEXT NOT NULL, mime_type TEXT NOT NULL,
             file_data BYTEA NOT NULL, updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
@@ -463,6 +468,59 @@ def delete_ticket_panel_image(guild_id, panel_id):
 
 
 
+# ── Publicación de paneles de tickets desde el dashboard ─────────────────────
+def _discord_message_payload(panel, buttons):
+    components = [{"type": 1, "components": [{
+        "type": 2, "style": {"primary":1,"secondary":2,"success":3,"danger":4}.get(b.get("style"),2),
+        "label": b["label"], "emoji": ({"name": b["emoji"]} if b.get("emoji") else None),
+        "custom_id": f"abo:ticket:panel:{panel['id']}:button:{i}"
+    } for i,b in enumerate(buttons)]}]
+    components[0]["components"] = [{k:v for k,v in x.items() if v is not None} for x in components[0]["components"]]
+    payload = {"embeds":[{"title": panel["title"][:256], "description": panel["description"][:4096], "color": 0x5865F2}], "components":components}
+    if panel.get("image_url", "").startswith(("http://", "https://")):
+        payload["embeds"][0]["image"]={"url":panel["image_url"][:1000]}
+    return payload
+
+async def _discord_request(method, url, payload=None):
+    if not BOT_TOKEN:
+        raise RuntimeError("Falta BOT_TOKEN")
+    headers={"Authorization":f"Bot {BOT_TOKEN}", "Content-Type":"application/json"}
+    async with aiohttp.ClientSession() as session:
+        async with session.request(method, url, headers=headers, json=payload) as resp:
+            text=await resp.text()
+            if resp.status >= 300:
+                raise RuntimeError(f"Discord devolvió {resp.status}: {text[:300]}")
+            return json.loads(text) if text else {}
+
+@app.post("/api/ticket-panels/<int:guild_id>/<int:panel_id>/publish")
+@require_auth
+def publish_ticket_panel(guild_id, panel_id):
+    body=request.get_json(force=True) or {}; channel_id=str(body.get("channel_id", "")).strip()
+    if not channel_id.isdigit(): return jsonify({"error":"channel_id inválido"}),400
+    panel=run_async(_fetchrow("SELECT id,title,description,image_url,buttons,channel_id,message_id FROM ticket_panels WHERE id=$1 AND guild_id=$2",panel_id,guild_id))
+    if not panel: return jsonify({"error":"Panel no encontrado"}),404
+    try: buttons=json.loads(panel["buttons"] or "[]")
+    except (TypeError,json.JSONDecodeError): buttons=[]
+    payload=_discord_message_payload(dict(panel), buttons[:10])
+    try: message=run_async(_discord_request("POST",f"https://discord.com/api/v10/channels/{channel_id}/messages",payload))
+    except RuntimeError as e: return jsonify({"error":str(e)}),502
+    if panel["message_id"] and panel["channel_id"] and (str(panel["channel_id"])!=channel_id or str(panel["message_id"])!=str(message.get("id"))):
+        try: run_async(_discord_request("DELETE",f"https://discord.com/api/v10/channels/{panel['channel_id']}/messages/{panel['message_id']}"))
+        except RuntimeError: pass
+    run_async(_execute("UPDATE ticket_panels SET channel_id=$1,message_id=$2,updated_at=NOW() WHERE id=$3 AND guild_id=$4",int(channel_id),int(message["id"]),panel_id,guild_id))
+    return jsonify({"ok":True,"channel_id":channel_id,"message_id":str(message["id"])})
+
+@app.post("/api/ticket-panels/<int:guild_id>/<int:panel_id>/sync")
+@require_auth
+def sync_ticket_panel(guild_id, panel_id):
+    panel=run_async(_fetchrow("SELECT id,title,description,image_url,buttons,channel_id,message_id FROM ticket_panels WHERE id=$1 AND guild_id=$2",panel_id,guild_id))
+    if not panel or not panel["channel_id"] or not panel["message_id"]: return jsonify({"error":"El panel aún no está publicado"}),400
+    try: buttons=json.loads(panel["buttons"] or "[]")
+    except (TypeError,json.JSONDecodeError): buttons=[]
+    try: run_async(_discord_request("PATCH",f"https://discord.com/api/v10/channels/{panel['channel_id']}/messages/{panel['message_id']}",_discord_message_payload(dict(panel),buttons[:10])))
+    except RuntimeError as e: return jsonify({"error":str(e)}),502
+    return jsonify({"ok":True})
+
 # ── Roles de Discord ───────────────────────────────────────────────────────────
 
 @app.get("/api/roles/<int:guild_id>")
@@ -714,11 +772,18 @@ def delete_autorole_button(guild_id, button_id):
 @app.get("/api/stats/<int:guild_id>")
 @require_auth
 def get_stats(guild_id):
+    status = run_async(_fetchrow("SELECT version, online, guild_count, user_count, started_at, last_seen, (online AND last_seen > NOW() - INTERVAL '90 seconds') AS live FROM bot_status WHERE id=1"))
+    activity = dict(status) if status else {"version":"2.0","online":False,"guild_count":0,"user_count":0,"started_at":None,"last_seen":None,"live":False}
+    for key in ("started_at", "last_seen"):
+        if activity.get(key): activity[key] = activity[key].isoformat()
+    activity["online"] = bool(activity.get("live"))
+    activity.pop("live", None)
     return jsonify({
-        "warns_total":      run_async(_fetchval("SELECT COUNT(*) FROM warns WHERE guild_id=$1", guild_id)),
-        "tickets_open":     run_async(_fetchval("SELECT COUNT(*) FROM tickets WHERE guild_id=$1 AND status='open'", guild_id)),
+        "warns_total": run_async(_fetchval("SELECT COUNT(*) FROM warns WHERE guild_id=$1", guild_id)),
+        "tickets_open": run_async(_fetchval("SELECT COUNT(*) FROM tickets WHERE guild_id=$1 AND status='open'", guild_id)),
         "exceptions_count": run_async(_fetchval("SELECT COUNT(*) FROM purge_exceptions WHERE guild_id=$1", guild_id)),
-        "memory_users":     run_async(_fetchval("SELECT COUNT(DISTINCT user_id) FROM memory")),
+        "memory_users": run_async(_fetchval("SELECT COUNT(DISTINCT user_id) FROM memory")),
+        "bot": activity,
     })
 
 

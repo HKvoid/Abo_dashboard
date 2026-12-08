@@ -1,8 +1,5 @@
 # Mejoras del dashboard Abo
 
-## Bienvenidas y despedidas
-
-Ahora se pueden cargar imágenes desde el dispositivo, previsualizarlas y quitarlas. Se aceptan PNG, JPG/JPEG, GIF y WebP hasta 5 MB; el servidor valida el formato, la integridad y las dimensiones. Las imágenes se almacenan en PostgreSQL en la tabla `dashboard_uploads`, creada automáticamente con la primera carga, para persistir entre reinicios. Las claves existentes `welcome_image_url` y `leave_image_url` se conservan, así como el soporte para URLs de imágenes ya configuradas.
 
 ## Tickets
 
@@ -14,4 +11,4 @@ La configuración del editor se persiste en `guild_settings` con las claves `tic
 
 `Pillow` se agregó a `requirements.txt`; el `buildCommand` existente de Render instalará esa dependencia. En Render, las URLs de imagen se construyen con `RENDER_EXTERNAL_URL`; para otro hosting se puede definir `PUBLIC_BASE_URL` con el origen HTTPS público del dashboard, sin `/` final. El usuario de PostgreSQL necesita permiso para crear `dashboard_uploads` durante la primera carga.
 
-**Límite del ZIP recibido:** contiene el dashboard Flask y su API, pero no el código del bot de Discord. Por eso el editor guarda las opciones y permite previsualizarlas, pero no publica ni actualiza el mensaje de Discord por sí solo. Para activar esas opciones en Discord, el bot debe leer las tres claves `ticket_panel_*` y crear o editar el mensaje. Las claves existentes de bienvenida/despedida se conservan para la integración actual.
+**Integración actual:** el dashboard comparte Neon con el bot y puede publicar o actualizar directamente los paneles de tickets mediante la API de Discord. El bot conserva las vistas persistentes para que los botones funcionen después de reinicios.
