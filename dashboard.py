@@ -7,7 +7,6 @@ import os
 import asyncio
 import threading
 import io
-import hmac
 import json
 import secrets
 from urllib.parse import urlencode
@@ -28,18 +27,15 @@ with open(SCHEMA_PATH, encoding="utf-8") as schema_file:
 load_dotenv()
 
 DATABASE_URL     = os.getenv("DATABASE_URL", "")
-DASHBOARD_SECRET = os.getenv("DASHBOARD_SECRET", "")
 DISCORD_CLIENT_ID = os.getenv("DISCORD_CLIENT_ID", "").strip()
 DISCORD_CLIENT_SECRET = os.getenv("DISCORD_CLIENT_SECRET", "").strip()
 DISCORD_REDIRECT_URI = os.getenv("DISCORD_REDIRECT_URI", "").strip()
 FLASK_SESSION_SECRET = os.getenv("FLASK_SESSION_SECRET", "").strip()
-if not (DISCORD_CLIENT_ID and DISCORD_CLIENT_SECRET and DISCORD_REDIRECT_URI) and not FLASK_SESSION_SECRET:
-    FLASK_SESSION_SECRET = DASHBOARD_SECRET
 BOT_TOKEN        = (os.getenv("BOT_TOKEN") or os.getenv("DISCORD_TOKEN", "")).strip().strip('"\'')
 if BOT_TOKEN.lower().startswith("bot "): BOT_TOKEN = BOT_TOKEN[4:].strip()
 PORT             = int(os.getenv("PORT", "10000"))
-if not DASHBOARD_SECRET and not (DISCORD_CLIENT_ID and DISCORD_CLIENT_SECRET and DISCORD_REDIRECT_URI and FLASK_SESSION_SECRET):
-    raise RuntimeError("Configura DASHBOARD_SECRET o las credenciales completas de Discord OAuth2")
+if not (DISCORD_CLIENT_ID and DISCORD_CLIENT_SECRET and DISCORD_REDIRECT_URI and FLASK_SESSION_SECRET):
+    raise RuntimeError("Configura las credenciales completas de Discord OAuth2 y FLASK_SESSION_SECRET")
 MAX_IMAGE_BYTES  = 5 * 1024 * 1024
 
 app = Flask(__name__, static_folder="dashboard_static", static_url_path="")
@@ -191,7 +187,7 @@ def discord_login():
     state = secrets.token_urlsafe(32)
     flask_session["oauth_state"] = state
     params = {"client_id": DISCORD_CLIENT_ID, "redirect_uri": DISCORD_REDIRECT_URI,
-              "response_type": "code", "scope": "identify guilds"}
+              "response_type": "code", "scope": "identify guilds", "state": state}
     return redirect("https://discord.com/oauth2/authorize?" + urlencode(params))
 
 
@@ -255,10 +251,7 @@ def require_auth(f):
             if requested_guild is not None and str(requested_guild) not in {str(g["id"]) for g in flask_session.get("discord_guilds", [])}:
                 return jsonify({"error": "No tienes permisos para este servidor"}), 403
             return f(*args, **kwargs)
-        supplied = request.headers.get("X-Dashboard-Token", "")
-        if not DASHBOARD_SECRET or not hmac.compare_digest(supplied.encode("utf-8"), DASHBOARD_SECRET.encode("utf-8")):
-            return jsonify({"error": "No autorizado"}), 401
-        return f(*args, **kwargs)
+        return jsonify({"error": "Debes iniciar sesión con Discord"}), 401
     return decorated
 
 

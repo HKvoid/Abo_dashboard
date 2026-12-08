@@ -18,4 +18,4 @@ DISCORD_REDIRECT_URI=https://TU-DOMINIO/auth/callback
 FLASK_SESSION_SECRET=una-clave-larga-y-aleatoria
 ```
 
-El scope usado es `identify guilds`. `BOT_TOKEN` se utiliza para comprobar que Abo está presente en cada servidor. El acceso técnico mediante `DASHBOARD_SECRET` permanece disponible como respaldo.
+El scope usado es `identify guilds`. `BOT_TOKEN` se utiliza para comprobar que Abo está presente en cada servidor. El acceso al dashboard se realiza exclusivamente mediante Discord OAuth2.

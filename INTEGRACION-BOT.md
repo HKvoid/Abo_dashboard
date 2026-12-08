@@ -1,6 +1,6 @@
 # Integración única con Abo
 
-Este es el único dashboard de Abo. Comparte `DATABASE_URL` con el bot y usa `DASHBOARD_SECRET`.
+Este es el único dashboard de Abo. Comparte `DATABASE_URL` con el bot y utiliza Discord OAuth2 para el acceso.
 
 El bot actualiza `bot_status` cada 30 segundos. El dashboard muestra su estado real, versión, servidores, usuarios y tiempo activo.
 

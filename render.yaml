@@ -8,8 +8,6 @@ services:
     envVars:
       - key: DATABASE_URL
         sync: false
-      - key: DASHBOARD_SECRET
-        sync: false
       - key: BOT_TOKEN
         sync: false
       - key: PUBLIC_BASE_URL
