@@ -85,6 +85,8 @@ tr:last-child td{border-bottom:none}
 #toast.error .ti{color:var(--red)}
 .spinner{width:18px;height:18px;border:2px solid var(--border);border-top-color:var(--blurple);border-radius:50%;animation:spin .6s linear infinite;display:inline-block}
 @keyframes spin{to{transform:rotate(360deg)}}
+.activity-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;color:var(--text)}.activity-grid b{font-size:11px;color:var(--muted);font-weight:600}.activity-grid code{color:var(--blurple-l)}
+@media(max-width:720px){.activity-grid{grid-template-columns:repeat(2,1fr)}}
 .empty{text-align:center;padding:32px;color:var(--muted);font-size:13px}
 .chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
 .chip{display:flex;align-items:center;gap:6px;background:rgba(88,101,242,.15);color:var(--blurple-l);border-radius:5px;padding:3px 9px 3px 7px;font-size:12px}
@@ -182,7 +184,9 @@ tr:last-child td{border-bottom:none}
         <div class="stat-card"><div class="stat-label">Tickets abiertos</div><div class="stat-value green" id="st-tickets">…</div></div>
         <div class="stat-card"><div class="stat-label">Excepciones purga</div><div class="stat-value blue" id="st-exc">…</div></div>
         <div class="stat-card"><div class="stat-label">Usuarios con memoria IA</div><div class="stat-value blue" id="st-mem">…</div></div>
+        <div class="stat-card"><div class="stat-label">Estado del bot</div><div class="stat-value green" id="st-bot-online">…</div></div>
       </div>
+      <div class="card" id="bot-activity-card"><div class="card-title">📡 Actividad del bot</div><div id="bot-activity" class="hint">Cargando estado…</div></div>
       <div class="card">
         <div class="card-title">🎫 Tickets recientes</div>
         <div id="ov-tickets"><div class="empty"><div class="spinner"></div></div></div>
@@ -212,10 +216,11 @@ tr:last-child td{border-bottom:none}
         <div class="form-group"><label>Nombre interno del panel</label><input type="text" id="tk-panel-name" maxlength="80" placeholder="Soporte general"></div>
         <div class="form-group"><label>Título del panel</label><input type="text" id="tk-panel-title" maxlength="100" value="Ayuda y soporte" oninput="updateTicketPreview()"></div>
         <div class="form-group"><label>Descripción</label><textarea id="tk-panel-description" maxlength="1000" placeholder="Cuéntanos cómo podemos ayudarte…" oninput="updateTicketPreview()">Selecciona una opción para crear un ticket. Nuestro equipo te atenderá pronto.</textarea></div>
-        <div class="form-group"><label>Imagen del embed</label><div class="upload-box"><div id="tk-panel-image-thumb" class="upload-empty">🖼️</div><div class="upload-actions"><input type="file" id="tk-panel-image-file" accept="image/png,image/jpeg,image/gif,image/webp" onchange="chooseTicketPanelImage(this)"><button class="btn btn-ghost btn-sm" type="button" onclick="removeTicketPanelImage()">Quitar imagen</button><span id="tk-panel-image-status" class="upload-status">PNG, JPG, GIF o WebP · máx. 5 MB</span></div></div><div class="hint">La imagen se guarda directamente en Neon, igual que las de bienvenida y despedida.</div></div>
+        <div class="form-group"><label>Imagen del embed</label><div class="upload-box"><div id="tk-panel-image-thumb" class="upload-empty">🖼️</div><div class="upload-actions"><input type="file" id="tk-panel-image-file" accept="image/png,image/jpeg,image/gif,image/webp" onchange="chooseTicketPanelImage(this)"><button class="btn btn-ghost btn-sm" type="button" onclick="removeTicketPanelImage()">Quitar imagen</button><span id="tk-panel-image-status" class="upload-status">PNG, JPG, GIF o WebP · máx. 5 MB</span></div></div><div class="hint">La imagen se guarda directamente en Neon.</div></div>
         <div class="form-group"><label>Botones de apertura</label><div id="tk-panel-buttons"></div><button class="btn btn-ghost btn-sm" type="button" onclick="addTicketPanelButton()">＋ Agregar opción</button></div>
         <label>Vista previa del panel</label><div class="ticket-preview"><div class="ticket-preview-title" id="tk-preview-title">Ayuda y soporte</div><div class="ticket-preview-desc" id="tk-preview-description"></div><img id="tk-preview-image" alt="Imagen del panel" style="display:none;max-width:100%;max-height:180px;border-radius:6px;margin:10px 0"><div class="ticket-preview-buttons" id="tk-preview-buttons"></div></div>
-        <div class="hint">Puedes guardar varios diseños. Después publícalos desde Discord con <code>/ticket_panel</code> y selecciona el nombre del panel.</div>
+        <div class="form-row"><div class="form-group"><label>Canal de publicación</label><input type="text" id="tk-publish-channel" placeholder="ID del canal de Discord"></div><div class="form-group" style="display:flex;align-items:end;gap:8px"><button class="btn btn-ghost" type="button" onclick="publishTicketPanel()">Publicar / reemplazar</button><button class="btn btn-primary" type="button" onclick="syncTicketPanel()">Actualizar en Discord</button></div></div>
+        <div class="hint">Guarda el panel y publícalo directamente desde aquí; los botones seguirán funcionando después de reiniciar el bot.</div>
         <div class="actions-bar"><button class="btn btn-primary" onclick="saveTicketPanel()">Guardar panel</button></div>
       </div>
       <div class="card">
@@ -501,6 +506,8 @@ function show(panel, btn){
 function initDashboard(){
   loadOverview();
   loadSettings();
+  clearInterval(window.aboActivityTimer);
+  window.aboActivityTimer=setInterval(()=>{ if(document.getElementById('app-wrap').style.display!=='none') loadOverview(); },30000);
 }
 
 // ── Stats ─────────────────────────────────────────────────────────────────────
@@ -510,6 +517,10 @@ function loadOverview(){
     document.getElementById('st-tickets').textContent = d.tickets_open;
     document.getElementById('st-exc').textContent     = d.exceptions_count;
     document.getElementById('st-mem').textContent     = d.memory_users;
+    const b=d.bot||{}; const online=!!b.online;
+    document.getElementById('st-bot-online').textContent=online?'Online':'Offline';
+    document.getElementById('st-bot-online').className='stat-value '+(online?'green':'red');
+    const el=document.getElementById('bot-activity'); if(el) el.innerHTML=`<div class="activity-grid"><div><b>Versión</b><br><code>${esc(b.version||'2.0')}</code></div><div><b>Servidores</b><br>${Number(b.guild_count||0).toLocaleString()}</div><div><b>Usuarios</b><br>${Number(b.user_count||0).toLocaleString()}</div><div><b>Tiempo activo</b><br>${uptimeText(b.started_at)}</div></div>`;
   }).catch(()=>{});
 
   // Recent tickets
@@ -571,11 +582,11 @@ function loadTicketPanels(selectId=''){
 function selectTicketPanel(){
   const panel=ticketPanels.find(p=>String(p.id)===String(getVal('tk-panel-select')));
   if(!panel) return newTicketPanel(false);
-  setVal('tk-panel-name',panel.name); setVal('tk-panel-title',panel.title); setVal('tk-panel-description',panel.description); setTicketPanelImage(panel.image_url||'');
+  setVal('tk-panel-name',panel.name); setVal('tk-panel-title',panel.title); setVal('tk-panel-description',panel.description); setVal('tk-publish-channel',panel.channel_id||''); setTicketPanelImage(panel.image_url||'');
   renderTicketPanelButtons(panel.buttons||[]); updateTicketPreview();
 }
 function newTicketPanel(show=true){
-  document.getElementById('tk-panel-select').value=''; setVal('tk-panel-name',''); setVal('tk-panel-title','Ayuda y soporte'); setTicketPanelImage('');
+  document.getElementById('tk-panel-select').value=''; setVal('tk-publish-channel',''); setVal('tk-panel-name',''); setVal('tk-panel-title','Ayuda y soporte'); setTicketPanelImage('');
   setVal('tk-panel-description','Selecciona una opción para crear un ticket. Nuestro equipo te atenderá pronto.');
   renderTicketPanelButtons([{emoji:'🎫',label:'Crear ticket'}]); updateTicketPreview();
   if(show) toast('Nuevo panel listo');
@@ -592,6 +603,9 @@ function saveTicketPanel(){
     return panelId;
   }).then(panelId=>loadTicketPanels(panelId).then(()=>toast('Panel guardado ✅'))).catch(e=>toast(e.message||'No se pudo guardar el panel','error'));
 }
+function publishTicketPanel(){ const id=getVal('tk-panel-select'), channel=getVal('tk-publish-channel').trim(); if(!id||!channel){toast('Guarda/selecciona un panel y escribe el ID del canal','error');return;} apiFetch(`/api/ticket-panels/${GUILD}/${id}/publish`,{method:'POST',body:JSON.stringify({channel_id:channel})}).then(()=>loadTicketPanels(id).then(()=>toast('Panel publicado en Discord ✅'))).catch(e=>toast(e.message||'No se pudo publicar','error')); }
+function syncTicketPanel(){ const id=getVal('tk-panel-select'); if(!id){toast('Selecciona un panel publicado','error');return;} apiFetch(`/api/ticket-panels/${GUILD}/${id}/sync`,{method:'POST'}).then(()=>toast('Panel actualizado en Discord ✅')).catch(e=>toast(e.message||'No se pudo actualizar','error')); }
+
 function setTicketPanelImage(url){
   ticketPanelImageFile=null; ticketPanelImageUrl=url||''; ticketPanelImageDelete=false;
   const input=document.getElementById('tk-panel-image-file'); if(input) input.value='';
@@ -1040,6 +1054,7 @@ function setVal(id, v){ const el=document.getElementById(id); if(el) el.value=v;
 function getCheck(id){ return document.getElementById(id)?.checked||false; }
 function setCheck(id, v){ const el=document.getElementById(id); if(el) el.checked=v; }
 function esc(s){ const d=document.createElement('div'); d.textContent=String(s||''); return d.innerHTML; }
+function uptimeText(value){ if(!value)return '—'; const ms=Math.max(0,Date.now()-new Date(value).getTime()), sec=Math.floor(ms/1000), d=Math.floor(sec/86400), h=Math.floor(sec%86400/3600), m=Math.floor(sec%3600/60); return `${d?d+'d ':''}${h}h ${m}m`; }
 function fmtDate(iso){
   if(!iso) return '—';
   const d=new Date(iso);
