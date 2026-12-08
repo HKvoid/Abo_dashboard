@@ -14,3 +14,12 @@ services:
         sync: false
       - key: PUBLIC_BASE_URL
         sync: false
+
+      - key: DISCORD_CLIENT_ID
+        sync: false
+      - key: DISCORD_CLIENT_SECRET
+        sync: false
+      - key: DISCORD_REDIRECT_URI
+        sync: false
+      - key: FLASK_SESSION_SECRET
+        sync: false

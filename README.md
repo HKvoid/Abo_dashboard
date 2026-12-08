@@ -1,16 +1,21 @@
-# Abo Dashboard
 
-Dashboard único de Abo. Se enlaza con el bot mediante PostgreSQL/Neon, no mediante archivos Python compartidos.
+## Acceso con Discord OAuth2
 
-## Ejecución
+El dashboard permite iniciar sesión con la cuenta de Discord y muestra únicamente los servidores donde se cumplen ambas condiciones: Abo está instalado y la cuenta es propietaria o tiene `Administrador`/`Gestionar servidor`.
 
-```bash
-pip install -r requirements.txt
-gunicorn dashboard:app -c gunicorn_config.py
+Crea una aplicación en el [Discord Developer Portal](https://discord.com/developers/applications), entra en **OAuth2 > General** y registra exactamente:
+
+```text
+https://TU-DOMINIO/auth/callback
 ```
 
-Configura `DATABASE_URL`, `DASHBOARD_SECRET` y `BOT_TOKEN`. Al iniciar, el dashboard aplica `dashboard_schema.sql` y crea las tablas necesarias.
+Configura estas variables en Render:
 
-La interfaz se sirve desde la misma URL que la API; deja vacía la URL de API en el login para usar el mismo origen.
+```env
+DISCORD_CLIENT_ID=ID_DE_LA_APLICACION
+DISCORD_CLIENT_SECRET=SECRETO_DE_LA_APLICACION
+DISCORD_REDIRECT_URI=https://TU-DOMINIO/auth/callback
+FLASK_SESSION_SECRET=una-clave-larga-y-aleatoria
+```
 
-Consulta `INTEGRACION-BOT.md` para enlazarlo con el bot.
+El scope usado es `identify guilds`. `BOT_TOKEN` se utiliza para comprobar que Abo está presente en cada servidor. El acceso técnico mediante `DASHBOARD_SECRET` permanece disponible como respaldo.

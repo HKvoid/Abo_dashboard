@@ -7,12 +7,15 @@ import os
 import asyncio
 import threading
 import io
+import hmac
 import json
+import secrets
+from urllib.parse import urlencode
 import asyncpg
 import aiohttp
 from PIL import Image, UnidentifiedImageError
 
-from flask import Flask, jsonify, request, send_from_directory, Response
+from flask import Flask, jsonify, request, send_from_directory, Response, redirect, session as flask_session, url_for
 from functools import wraps
 from dotenv import load_dotenv
 from werkzeug.middleware.proxy_fix import ProxyFix
@@ -26,12 +29,24 @@ load_dotenv()
 
 DATABASE_URL     = os.getenv("DATABASE_URL", "")
 DASHBOARD_SECRET = os.getenv("DASHBOARD_SECRET", "")
+DISCORD_CLIENT_ID = os.getenv("DISCORD_CLIENT_ID", "").strip()
+DISCORD_CLIENT_SECRET = os.getenv("DISCORD_CLIENT_SECRET", "").strip()
+DISCORD_REDIRECT_URI = os.getenv("DISCORD_REDIRECT_URI", "").strip()
+FLASK_SESSION_SECRET = os.getenv("FLASK_SESSION_SECRET", "").strip()
+if not (DISCORD_CLIENT_ID and DISCORD_CLIENT_SECRET and DISCORD_REDIRECT_URI) and not FLASK_SESSION_SECRET:
+    FLASK_SESSION_SECRET = DASHBOARD_SECRET
 BOT_TOKEN        = (os.getenv("BOT_TOKEN") or os.getenv("DISCORD_TOKEN", "")).strip().strip('"\'')
 if BOT_TOKEN.lower().startswith("bot "): BOT_TOKEN = BOT_TOKEN[4:].strip()
 PORT             = int(os.getenv("PORT", "10000"))
+if not DASHBOARD_SECRET and not (DISCORD_CLIENT_ID and DISCORD_CLIENT_SECRET and DISCORD_REDIRECT_URI and FLASK_SESSION_SECRET):
+    raise RuntimeError("Configura DASHBOARD_SECRET o las credenciales completas de Discord OAuth2")
 MAX_IMAGE_BYTES  = 5 * 1024 * 1024
 
 app = Flask(__name__, static_folder="dashboard_static", static_url_path="")
+app.config["SECRET_KEY"] = FLASK_SESSION_SECRET
+app.config["SESSION_COOKIE_HTTPONLY"] = True
+app.config["SESSION_COOKIE_SAMESITE"] = "Lax"
+app.config["SESSION_COOKIE_SECURE"] = os.getenv("SESSION_COOKIE_SECURE", "true").lower() == "true"
 app.config["MAX_CONTENT_LENGTH"] = MAX_IMAGE_BYTES + 64 * 1024  # margen para multipart/form-data
 app.wsgi_app = ProxyFix(app.wsgi_app, x_for=1, x_proto=1, x_host=1)
 
@@ -122,13 +137,127 @@ async def _execute(q, *a):
     async with _pool.acquire() as c: return await c.execute(q, *a)
 
 
+# ── Helpers ───────────────────────────────────────────────────────────────────
+# Los IDs de Discord (64 bits) superan 2^53: JavaScript los redondea si viajan como
+# número JSON. Se envían siempre como texto.
+_ID_FIELDS = ("user_id", "moderator_id", "opener_id", "claimed_by", "closed_by",
+              "channel_id", "message_id", "added_by")
+
+
+def _ids_as_str(d):
+    for key in _ID_FIELDS:
+        if d.get(key) is not None:
+            d[key] = str(d[key])
+    return d
+
+
+_IMAGE_TYPES = {
+    "image/png":  lambda b: b.startswith(b"\x89PNG\r\n\x1a\n"),
+    "image/jpeg": lambda b: b.startswith(b"\xff\xd8\xff"),
+    "image/gif":  lambda b: b.startswith((b"GIF87a", b"GIF89a")),
+    "image/webp": lambda b: len(b) > 12 and b[:4] == b"RIFF" and b[8:12] == b"WEBP",
+}
+
+
+def _public_base_url():
+    """Origen HTTPS público del dashboard, sin '/' final."""
+    base = (os.getenv("PUBLIC_BASE_URL") or os.getenv("RENDER_EXTERNAL_URL") or "").strip().rstrip("/")
+    return base or request.host_url.rstrip("/")
+
+
+# ── Discord OAuth2 ─────────────────────────────────────────────────────────────
+DISCORD_API = "https://discord.com/api/v10"
+PERM_ADMINISTRATOR = 0x8
+PERM_MANAGE_GUILD = 0x20
+
+
+def _oauth_enabled():
+    return bool(DISCORD_CLIENT_ID and DISCORD_CLIENT_SECRET and DISCORD_REDIRECT_URI and FLASK_SESSION_SECRET)
+
+
+async def _oauth_request(method, url, *, headers=None, data=None):
+    async with aiohttp.ClientSession() as client:
+        async with client.request(method, url, headers=headers, data=data) as response:
+            payload = await response.json(content_type=None)
+            if response.status >= 300:
+                raise RuntimeError(f"Discord OAuth devolvió {response.status}")
+            return payload
+
+
+@app.get("/auth/discord")
+def discord_login():
+    if not _oauth_enabled():
+        return jsonify({"error": "OAuth de Discord no está configurado"}), 503
+    state = secrets.token_urlsafe(32)
+    flask_session["oauth_state"] = state
+    params = {"client_id": DISCORD_CLIENT_ID, "redirect_uri": DISCORD_REDIRECT_URI,
+              "response_type": "code", "scope": "identify guilds"}
+    return redirect("https://discord.com/oauth2/authorize?" + urlencode(params))
+
+
+@app.get("/auth/callback")
+def discord_callback():
+    if not _oauth_enabled():
+        return jsonify({"error": "OAuth de Discord no está configurado"}), 503
+    if request.args.get("state") != flask_session.pop("oauth_state", None):
+        return jsonify({"error": "Estado OAuth inválido"}), 400
+    code = request.args.get("code", "")
+    if not code:
+        return jsonify({"error": "Discord no devolvió un código de autorización"}), 400
+    try:
+        token = run_async(_oauth_request("POST", f"{DISCORD_API}/oauth2/token", data={
+            "client_id": DISCORD_CLIENT_ID, "client_secret": DISCORD_CLIENT_SECRET,
+            "grant_type": "authorization_code", "code": code, "redirect_uri": DISCORD_REDIRECT_URI,
+        }))
+        access = token["access_token"]
+        headers = {"Authorization": f"Bearer {access}"}
+        user = run_async(_oauth_request("GET", f"{DISCORD_API}/users/@me", headers=headers))
+        user_guilds = run_async(_oauth_request("GET", f"{DISCORD_API}/users/@me/guilds", headers=headers))
+        bot_guilds = run_async(_oauth_request("GET", f"{DISCORD_API}/users/@me/guilds", headers={"Authorization": f"Bot {BOT_TOKEN}"})) if BOT_TOKEN else []
+        bot_ids = {str(g.get("id")) for g in bot_guilds}
+        allowed = []
+        for guild in user_guilds:
+            permissions = int(guild.get("permissions", 0))
+            if str(guild.get("id")) in bot_ids and (guild.get("owner") or permissions & (PERM_ADMINISTRATOR | PERM_MANAGE_GUILD)):
+                allowed.append({"id": str(guild["id"]), "name": guild.get("name", "Servidor"), "icon": guild.get("icon")})
+        flask_session["discord_user"] = {"id": str(user.get("id")), "username": user.get("username", "Usuario"), "avatar": user.get("avatar")}
+        flask_session["discord_guilds"] = allowed
+        return redirect(url_for("serve_dashboard"))
+    except (KeyError, RuntimeError, TypeError, ValueError) as error:
+        app.logger.warning("OAuth Discord fallido: %s", error)
+        return jsonify({"error": "No se pudo validar la cuenta de Discord"}), 502
+
+
+@app.get("/auth/logout")
+def discord_logout():
+    flask_session.clear()
+    return jsonify({"ok": True})
+
+
+@app.get("/api/session")
+def get_session():
+    user = flask_session.get("discord_user")
+    return jsonify({"authenticated": bool(user), "user": user})
+
+
+@app.get("/api/discord/guilds")
+def get_oauth_guilds():
+    return jsonify({"guilds": flask_session.get("discord_guilds", [])})
+
+
 # ── Auth ──────────────────────────────────────────────────────────────────────
 def require_auth(f):
     @wraps(f)
     def decorated(*args, **kwargs):
-        if DASHBOARD_SECRET:
-            if request.headers.get("X-Dashboard-Token", "") != DASHBOARD_SECRET:
-                return jsonify({"error": "No autorizado"}), 401
+        user = flask_session.get("discord_user")
+        if user:
+            requested_guild = kwargs.get("guild_id")
+            if requested_guild is not None and str(requested_guild) not in {str(g["id"]) for g in flask_session.get("discord_guilds", [])}:
+                return jsonify({"error": "No tienes permisos para este servidor"}), 403
+            return f(*args, **kwargs)
+        supplied = request.headers.get("X-Dashboard-Token", "")
+        if not DASHBOARD_SECRET or not hmac.compare_digest(supplied.encode("utf-8"), DASHBOARD_SECRET.encode("utf-8")):
+            return jsonify({"error": "No autorizado"}), 401
         return f(*args, **kwargs)
     return decorated
 
@@ -203,17 +332,17 @@ def get_warns(guild_id):
     total = run_async(_fetchval("SELECT COUNT(*) FROM warns WHERE guild_id = $1", guild_id))
 
     def s(r):
-        d = dict(r)
+        d = _ids_as_str(dict(r))
         d["created_at"] = d["created_at"].isoformat() if d.get("created_at") else None
         return d
 
     return jsonify({"warns": [s(r) for r in rows], "total": total})
 
 
-@app.delete("/api/warns/<int:warn_id>")
+@app.delete("/api/warns/<int:guild_id>/<int:warn_id>")
 @require_auth
-def delete_warn(warn_id):
-    run_async(_execute("DELETE FROM warns WHERE id = $1", warn_id))
+def delete_warn(guild_id, warn_id):
+    run_async(_execute("DELETE FROM warns WHERE id = $1 AND guild_id = $2", warn_id, guild_id))
     return jsonify({"ok": True})
 
 
@@ -253,7 +382,7 @@ def get_tickets(guild_id):
     total = run_async(_fetchval("SELECT COUNT(*) FROM tickets WHERE guild_id=$1", guild_id))
 
     def s(r):
-        d = dict(r)
+        d = _ids_as_str(dict(r))
         for k in ("created_at", "closed_at"):
             if d.get(k): d[k] = d[k].isoformat()
         return d
@@ -285,7 +414,7 @@ def get_purge_exceptions(guild_id):
         guild_id
     ))
     def s(r):
-        d = dict(r)
+        d = _ids_as_str(dict(r))
         if d.get("created_at"): d["created_at"] = d["created_at"].isoformat()
         return d
     return jsonify({"exceptions": [s(r) for r in rows]})
@@ -298,8 +427,8 @@ def add_purge_exception(guild_id):
     user_id  = body.get("user_id")
     razon    = body.get("razon", "Agregado desde dashboard")
     added_by = body.get("added_by", 0)
-    if not user_id:
-        return jsonify({"error": "user_id requerido"}), 400
+    if not user_id or not str(user_id).isdigit():
+        return jsonify({"error": "user_id inválido"}), 400
     run_async(_execute(
         """INSERT INTO purge_exceptions (guild_id, user_id, razon, added_by)
            VALUES ($1,$2,$3,$4)
@@ -332,7 +461,7 @@ def get_ticket_panels(guild_id):
     ))
     result = []
     for row in rows:
-        item = dict(row)
+        item = _ids_as_str(dict(row))
         try:
             item["buttons"] = json.loads(item["buttons"] or "[]")
         except (TypeError, json.JSONDecodeError):
@@ -409,7 +538,13 @@ def update_ticket_panel(guild_id, panel_id):
 @app.delete("/api/ticket-panels/<int:guild_id>/<int:panel_id>")
 @require_auth
 def delete_ticket_panel(guild_id, panel_id):
-    status = run_async(_execute("DELETE FROM ticket_panels WHERE id=$1 AND guild_id=$2", panel_id, guild_id))
+    async def _delete():
+        async with _pool.acquire() as conn:
+            async with conn.transaction():
+                status = await conn.execute("DELETE FROM ticket_panels WHERE id=$1 AND guild_id=$2", panel_id, guild_id)
+                await conn.execute("DELETE FROM dashboard_uploads WHERE guild_id=$1 AND kind=$2", guild_id, f"panel:{panel_id}")
+                return status
+    status = run_async(_delete())
     if status.endswith("0"):
         return jsonify({"error": "Panel no encontrado"}), 404
     return jsonify({"ok": True})
@@ -470,12 +605,13 @@ def delete_ticket_panel_image(guild_id, panel_id):
 
 # ── Publicación de paneles de tickets desde el dashboard ─────────────────────
 def _discord_message_payload(panel, buttons):
-    components = [{"type": 1, "components": [{
+    button_payloads = [{
         "type": 2, "style": {"primary":1,"secondary":2,"success":3,"danger":4}.get(b.get("style"),2),
         "label": b["label"], "emoji": ({"name": b["emoji"]} if b.get("emoji") else None),
         "custom_id": f"abo:ticket:panel:{panel['id']}:button:{i}"
-    } for i,b in enumerate(buttons)]}]
-    components[0]["components"] = [{k:v for k,v in x.items() if v is not None} for x in components[0]["components"]]
+    } for i,b in enumerate(buttons)]
+    button_payloads = [{k:v for k,v in x.items() if v is not None} for x in button_payloads]
+    components = [{"type": 1, "components": button_payloads[i:i+5]} for i in range(0, len(button_payloads), 5)]
     payload = {"embeds":[{"title": panel["title"][:256], "description": panel["description"][:4096], "color": 0x5865F2}], "components":components}
     if panel.get("image_url", "").startswith(("http://", "https://")):
         payload["embeds"][0]["image"]={"url":panel["image_url"][:1000]}
@@ -501,6 +637,12 @@ def publish_ticket_panel(guild_id, panel_id):
     if not panel: return jsonify({"error":"Panel no encontrado"}),404
     try: buttons=json.loads(panel["buttons"] or "[]")
     except (TypeError,json.JSONDecodeError): buttons=[]
+    try:
+        channel = run_async(_discord_request("GET", f"https://discord.com/api/v10/channels/{channel_id}"))
+        if str(channel.get("guild_id")) != str(guild_id):
+            return jsonify({"error": "El canal no pertenece a este servidor"}), 400
+    except RuntimeError as e:
+        return jsonify({"error": str(e)}), 502
     payload=_discord_message_payload(dict(panel), buttons[:10])
     try: message=run_async(_discord_request("POST",f"https://discord.com/api/v10/channels/{channel_id}/messages",payload))
     except RuntimeError as e: return jsonify({"error":str(e)}),502
@@ -782,23 +924,23 @@ def get_stats(guild_id):
         "warns_total": run_async(_fetchval("SELECT COUNT(*) FROM warns WHERE guild_id=$1", guild_id)),
         "tickets_open": run_async(_fetchval("SELECT COUNT(*) FROM tickets WHERE guild_id=$1 AND status='open'", guild_id)),
         "exceptions_count": run_async(_fetchval("SELECT COUNT(*) FROM purge_exceptions WHERE guild_id=$1", guild_id)),
-        "memory_users": run_async(_fetchval("SELECT COUNT(DISTINCT user_id) FROM memory")),
+        "memory_users": run_async(_fetchval("SELECT COUNT(DISTINCT user_id) FROM memory WHERE guild_id=$1", guild_id)),
         "bot": activity,
     })
 
 
 # ── Memoria IA ────────────────────────────────────────────────────────────────
-@app.delete("/api/memory/<int:user_id>")
+@app.delete("/api/memory/<int:guild_id>/<int:user_id>")
 @require_auth
-def clear_user_memory(user_id):
-    run_async(_execute("DELETE FROM memory WHERE user_id=$1", user_id))
+def clear_user_memory(guild_id, user_id):
+    run_async(_execute("DELETE FROM memory WHERE guild_id=$1 AND user_id=$2", guild_id, user_id))
     return jsonify({"ok": True})
 
 
-@app.delete("/api/memory/all")
+@app.delete("/api/memory/all/<int:guild_id>")
 @require_auth
-def clear_all_memory():
-    run_async(_execute("DELETE FROM memory"))
+def clear_all_memory(guild_id):
+    run_async(_execute("DELETE FROM memory WHERE guild_id=$1", guild_id))
     return jsonify({"ok": True})
 
 

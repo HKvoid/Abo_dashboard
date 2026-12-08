@@ -1,13 +1,15 @@
 CREATE TABLE IF NOT EXISTS memory (
     id BIGSERIAL PRIMARY KEY,
+    guild_id BIGINT NOT NULL DEFAULT 0,
     user_id BIGINT NOT NULL,
     channel_id BIGINT NOT NULL,
     role TEXT NOT NULL,
     content TEXT NOT NULL,
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
-CREATE INDEX IF NOT EXISTS idx_memory_user_channel_created
-    ON memory (user_id, channel_id, created_at DESC);
+ALTER TABLE memory ADD COLUMN IF NOT EXISTS guild_id BIGINT NOT NULL DEFAULT 0;
+CREATE INDEX IF NOT EXISTS idx_memory_guild_user_channel_created
+    ON memory (guild_id, user_id, channel_id, created_at DESC);
 
 CREATE TABLE IF NOT EXISTS warns (
     id BIGSERIAL PRIMARY KEY,
@@ -20,7 +22,6 @@ CREATE TABLE IF NOT EXISTS warns (
 CREATE INDEX IF NOT EXISTS idx_warns_guild_user_created
     ON warns (guild_id, user_id, created_at);
 
-DROP TABLE IF EXISTS color_roles;
 
 CREATE TABLE IF NOT EXISTS purge_exceptions (
     guild_id BIGINT NOT NULL,
@@ -94,15 +95,6 @@ CREATE TABLE IF NOT EXISTS ticket_panels (
 ALTER TABLE ticket_panels ADD COLUMN IF NOT EXISTS image_url TEXT NOT NULL DEFAULT '';
 CREATE INDEX IF NOT EXISTS idx_ticket_panels_guild ON ticket_panels (guild_id, updated_at DESC);
 
--- Limpieza única de tablas experimentales retiradas.
-DO $$
-DECLARE t RECORD;
-BEGIN
-    FOR t IN SELECT tablename FROM pg_tables WHERE schemaname = current_schema() AND tablename LIKE 'card_%' LOOP
-        EXECUTE format('DROP TABLE IF EXISTS %I CASCADE', t.tablename);
-    END LOOP;
-    DROP FUNCTION IF EXISTS normalize_card_global_guild() CASCADE;
-END $$;
 
 CREATE TABLE IF NOT EXISTS schema_migrations (
     migration_key TEXT PRIMARY KEY,
