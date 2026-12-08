@@ -4,9 +4,10 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Abo Dashboard</title>
+<meta name="theme-color" content="#000000">
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
 <style>
-:root{--bg:#0d0f14;--surface:#161a22;--card:#1e2330;--border:#2a2f3d;--blurple:#5865f2;--blurple-d:#4752c4;--blurple-l:#7289da;--green:#57f287;--yellow:#fee75c;--red:#ed4245;--text:#e3e5e8;--muted:#8e9297;--radius:10px;--sidebar-w:220px}
+:root{--bg:#000;--surface:#05080b;--card:#0b1015;--border:#16222c;--blurple:#16e6f5;--blurple-d:#0fb5c2;--blurple-l:#16e6f5;--green:#57f287;--yellow:#fee75c;--red:#ed4245;--text:#e3e5e8;--muted:#8e9297;--radius:10px;--sidebar-w:220px}
 *,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
 html,body{height:100%}
 body{background:var(--bg);color:var(--text);font-family:'Inter',sans-serif;font-size:14px;line-height:1.5;display:flex}
@@ -20,7 +21,7 @@ nav{flex:1;padding:12px 8px;overflow-y:auto}
 .nav-label{font-size:11px;font-weight:600;color:var(--muted);padding:8px 8px 4px;letter-spacing:.04em;text-transform:uppercase}
 .nav-item{display:flex;align-items:center;gap:9px;padding:8px 10px;border-radius:6px;cursor:pointer;color:var(--muted);font-weight:500;transition:background .12s,color .12s;margin-bottom:1px;border:none;background:none;width:100%;text-align:left;font-family:inherit;font-size:14px}
 .nav-item:hover{background:var(--card);color:var(--text)}
-.nav-item.active{background:rgba(88,101,242,.2);color:var(--blurple-l)}
+.nav-item.active{background:rgba(22,230,245,.2);color:var(--blurple-l)}
 .sidebar-footer{padding:12px 16px;border-top:1px solid var(--border);font-size:11px;color:var(--muted)}
 .main{margin-left:var(--sidebar-w);flex:1;display:flex;flex-direction:column;min-height:100vh}
 .topbar{background:var(--surface);border-bottom:1px solid var(--border);padding:0 28px;height:56px;display:flex;align-items:center;justify-content:space-between;position:sticky;top:0;z-index:5}
@@ -31,7 +32,7 @@ nav{flex:1;padding:12px 8px;overflow-y:auto}
 .panel{display:none}.panel.active{display:block}
 .card{background:var(--card);border:1px solid var(--border);border-radius:var(--radius);padding:20px 22px;margin-bottom:18px}
 .card-title{font-weight:700;font-size:14px;margin-bottom:16px;display:flex;align-items:center;gap:8px}
-.badge{font-size:10px;font-weight:600;padding:2px 6px;border-radius:4px;background:rgba(88,101,242,.2);color:var(--blurple-l);letter-spacing:.04em}
+.badge{font-size:10px;font-weight:600;padding:2px 6px;border-radius:4px;background:rgba(22,230,245,.2);color:var(--blurple-l);letter-spacing:.04em}
 .stats-row{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-bottom:18px}
 .stat-card{background:var(--card);border:1px solid var(--border);border-radius:var(--radius);padding:16px 18px}
 .stat-label{font-size:12px;color:var(--muted);margin-bottom:4px}
@@ -41,7 +42,7 @@ nav{flex:1;padding:12px 8px;overflow-y:auto}
 .form-row{display:grid;grid-template-columns:1fr 1fr;gap:14px}
 label{display:block;font-size:12px;font-weight:600;color:var(--muted);margin-bottom:6px;letter-spacing:.03em}
 input[type=text],input[type=url],input[type=number],input[type=password],input[type=search],textarea,select{width:100%;background:var(--surface);border:1px solid var(--border);border-radius:6px;color:var(--text);padding:8px 11px;font-family:inherit;font-size:13px;transition:border-color .15s}
-input:focus,textarea:focus,select:focus{outline:none;border-color:var(--blurple);box-shadow:0 0 0 3px rgba(88,101,242,.18)}
+input:focus,textarea:focus,select:focus{outline:none;border-color:var(--blurple);box-shadow:0 0 0 3px rgba(22,230,245,.18)}
 textarea{resize:vertical;min-height:80px}
 .hint{font-size:11px;color:var(--muted);margin-top:4px}
 .hint code,.hint a{color:var(--blurple-l);font-family:'JetBrains Mono',monospace;font-size:11px}
@@ -89,7 +90,7 @@ tr:last-child td{border-bottom:none}
 @media(max-width:720px){.activity-grid{grid-template-columns:repeat(2,1fr)}}
 .empty{text-align:center;padding:32px;color:var(--muted);font-size:13px}
 .chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
-.chip{display:flex;align-items:center;gap:6px;background:rgba(88,101,242,.15);color:var(--blurple-l);border-radius:5px;padding:3px 9px 3px 7px;font-size:12px}
+.chip{display:flex;align-items:center;gap:6px;background:rgba(22,230,245,.15);color:var(--blurple-l);border-radius:5px;padding:3px 9px 3px 7px;font-size:12px}
 .chip-remove{cursor:pointer;color:var(--muted);font-size:14px;line-height:1;border:none;background:none;padding:0}
 .chip-remove:hover{color:var(--red)}
 .swatch-grid{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
@@ -110,11 +111,42 @@ tr:last-child td{border-bottom:none}
 .ticket-preview-title{font-size:15px;font-weight:700;margin-bottom:6px}.ticket-preview-desc{white-space:pre-wrap;color:#dbdee1;margin-bottom:14px}
 .ticket-preview-buttons{display:flex;gap:8px;flex-wrap:wrap}.ticket-preview-button{background:#4e5058;color:#f2f3f5;border:0;border-radius:5px;padding:8px 12px;font:600 12px Inter,sans-serif}.ticket-preview-button.style-success{background:#248046}.ticket-preview-button.style-danger{background:#da373c}.ticket-preview-button.style-primary{background:#5865f2}
 .ticket-button-row{display:grid;grid-template-columns:100px 1fr 36px;gap:8px;align-items:center;margin-bottom:8px}.ticket-button-row input{min-width:0}
-.ticket-stats{grid-template-columns:repeat(4,1fr)}.ticket-row{cursor:pointer}.ticket-row:hover td{background:rgba(88,101,242,.08)}
+.ticket-stats{grid-template-columns:repeat(4,1fr)}.ticket-row{cursor:pointer}.ticket-row:hover td{background:rgba(22,230,245,.08)}
 .modal-backdrop{position:fixed;inset:0;background:rgba(0,0,0,.68);display:none;align-items:center;justify-content:center;padding:20px;z-index:50}.modal-backdrop.open{display:flex}
 .modal-card{width:min(540px,100%);max-height:85vh;overflow:auto;background:var(--card);border:1px solid var(--border);border-radius:12px;padding:22px}
 .modal-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:16px}.ticket-detail{background:var(--surface);border-radius:8px;padding:14px;margin:10px 0;white-space:pre-wrap;word-break:break-word}
 @media(max-width:720px){.ticket-stats{grid-template-columns:repeat(2,1fr)}.ticket-button-row{grid-template-columns:72px 1fr 32px}.upload-box{align-items:flex-start}}
+
+/* ── Tema negro + cian y mejoras ── */
+.btn-primary,.nav-item.active{color:#001417}
+.nav-item.active{color:var(--blurple);box-shadow:inset 3px 0 0 var(--blurple)}
+.btn-primary{box-shadow:0 0 18px rgba(22,230,245,.25)}
+.bot-avatar{color:#001417;box-shadow:0 0 22px rgba(22,230,245,.45)}
+.status-dot.off{background:var(--red);box-shadow:0 0 6px var(--red)}
+.login-card{box-shadow:0 0 60px rgba(22,230,245,.12);border-color:rgba(22,230,245,.3)}
+.section-heading{font-size:22px;letter-spacing:-.01em}
+.content{max-width:1280px}
+.stats-row,.ticket-stats{grid-template-columns:repeat(auto-fit,minmax(170px,1fr))}
+.stat-card{position:relative;overflow:hidden}
+.stat-card::after{content:"";position:absolute;left:0;right:0;bottom:0;height:2px;background:linear-gradient(90deg,var(--blurple),transparent);opacity:.5}
+.delta{font-size:11px;margin-top:2px;color:var(--muted);font-weight:600}.delta.up{color:var(--green)}.delta.down{color:var(--red)}
+.ov-grid{display:grid;grid-template-columns:1.4fr 1fr;gap:18px}
+@media(max-width:980px){.ov-grid{grid-template-columns:1fr}}
+.legend{display:flex;gap:14px;font-size:11px;color:var(--muted);margin-bottom:8px}.legend i{display:inline-block;width:9px;height:9px;border-radius:2px;margin-right:5px}
+.chart text{fill:var(--muted);font-size:9px;font-family:Inter,sans-serif}
+.feed-item{display:flex;gap:10px;align-items:center;padding:8px 0;border-bottom:1px solid rgba(255,255,255,.05)}.feed-item:last-child{border:0}
+.feed-ico{width:30px;height:30px;border-radius:8px;display:grid;place-items:center;background:var(--surface);border:1px solid var(--border);flex:none}
+.feed-body{min-width:0;flex:1}.feed-body div{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.feed-body small{color:var(--muted);font-size:11px}
+.usr{display:inline-flex;align-items:center;gap:7px;font-weight:600}.usr img{width:20px;height:20px;border-radius:50%}
+.spinner{width:100%;height:14px;border:0;border-radius:6px;display:block;background:linear-gradient(90deg,var(--surface),var(--border),var(--surface));background-size:200% 100%;animation:shimmer 1.2s infinite}
+@keyframes shimmer{to{background-position:-200% 0}}
+.guild-select{width:auto;max-width:220px;font-weight:600;color:var(--blurple);padding:5px 10px}
+.hamb{display:none;background:none;border:1px solid var(--border);color:var(--text);border-radius:6px;width:34px;height:34px;font-size:16px;cursor:pointer;margin-right:10px}
+@media(max-width:720px){
+ .hamb{display:inline-flex;align-items:center;justify-content:center}
+ .sidebar{display:flex;transform:translateX(-100%);transition:transform .2s;z-index:40}.sidebar.open{transform:none}
+ .content{padding:16px}.topbar{padding:0 14px}.topbar-title{flex:1}
+}
 </style>
 </head>
 <body>
@@ -155,9 +187,9 @@ tr:last-child td{border-bottom:none}
 
 <div class="main">
   <div class="topbar">
-    <div class="topbar-title" id="topbar-title">Resumen</div>
+    <button class="hamb" onclick="document.querySelector('.sidebar').classList.toggle('open')">☰</button><div class="topbar-title" id="topbar-title">Resumen</div>
     <div class="topbar-right">
-      <div class="guild-pill" id="tb-guild">—</div>
+      <select class="guild-select" id="tb-switch" onchange="switchGuild(this.value)" style="display:none"></select><div class="guild-pill" id="tb-guild">—</div>
       <button class="btn btn-ghost btn-sm" onclick="logout()">Salir</button>
     </div>
   </div>
@@ -168,11 +200,15 @@ tr:last-child td{border-bottom:none}
       <div class="section-heading">Panel de Control</div>
       <div class="section-sub">Estado en tiempo real de la base de datos de Abo</div>
       <div class="stats-row">
-        <div class="stat-card"><div class="stat-label">Warns totales</div><div class="stat-value yellow" id="st-warns">…</div></div>
-        <div class="stat-card"><div class="stat-label">Tickets abiertos</div><div class="stat-value green" id="st-tickets">…</div></div>
+        <div class="stat-card"><div class="stat-label">Warns totales</div><div class="stat-value yellow" id="st-warns">…</div><div class="delta" id="dl-warns"></div></div>
+        <div class="stat-card"><div class="stat-label">Tickets abiertos</div><div class="stat-value green" id="st-tickets">…</div><div class="delta" id="dl-tickets"></div></div>
         <div class="stat-card"><div class="stat-label">Excepciones purga</div><div class="stat-value blue" id="st-exc">…</div></div>
         <div class="stat-card"><div class="stat-label">Usuarios con memoria IA</div><div class="stat-value blue" id="st-mem">…</div></div>
         <div class="stat-card"><div class="stat-label">Estado del bot</div><div class="stat-value green" id="st-bot-online">…</div></div>
+      </div>
+      <div class="ov-grid">
+        <div class="card"><div class="card-title">📈 Actividad · últimos 14 días</div><div class="legend"><span><i style="background:#16e6f5"></i>Tickets</span><span><i style="background:#fee75c"></i>Warns</span></div><div id="ov-chart"><div class="spinner"></div></div></div>
+        <div class="card"><div class="card-title">🕒 Últimos eventos</div><div id="ov-feed"><div class="spinner"></div></div></div>
       </div>
       <div class="card" id="bot-activity-card"><div class="card-title">📡 Actividad del bot</div><div id="bot-activity" class="hint">Cargando estado…</div></div>
       <div class="card">
@@ -451,8 +487,8 @@ let ticketRows = [];
 // ── Auth ─────────────────────────────────────────────────────────────────────
 function loginDiscord(){ location.href=API+'/auth/discord'; }
 function enterWithSession(){ const select=document.getElementById('li-guild-select'); GUILD=select.value; if(!GUILD){showLoginErr('Selecciona un servidor');return;} sessionStorage.setItem('aboDashboard',JSON.stringify({API,GUILD,oauth:true})); finishLogin(); }
-function finishLogin(){ document.getElementById('login-wrap').style.display='none'; document.getElementById('app-wrap').style.display=''; document.getElementById('sb-guild').textContent='Guild '+GUILD; document.getElementById('tb-guild').textContent='Guild '+GUILD; initDashboard(); }
-function loadOAuthSession(){ fetch('/api/session').then(r=>r.json()).then(info=>{ if(!info.authenticated)return; API=window.location.origin; return fetch('/api/discord/guilds').then(r=>r.json()); }).then(data=>{ if(!data)return; const sel=document.getElementById('li-guild-select'); sel.innerHTML='<option value="">Selecciona un servidor</option>'+(data.guilds||[]).map(g=>`<option value="${esc(g.id)}">${esc(g.name)}</option>`).join(''); document.querySelector('#login-wrap p').textContent='Elige un servidor donde tienes permisos y Abo está instalado.'; document.querySelector('#login-wrap button.btn-primary').textContent='Entrar al dashboard'; document.querySelector('#login-wrap button.btn-primary').onclick=enterWithSession; sel.style.display='block'; }).catch(()=>{}); }
+function finishLogin(){ document.getElementById('login-wrap').style.display='none'; document.getElementById('app-wrap').style.display=''; renderGuild(); initDashboard(); }
+function loadOAuthSession(){ fetch('/api/session').then(r=>r.json()).then(info=>{ if(!info.authenticated)return; API=window.location.origin; return fetch('/api/discord/guilds').then(r=>r.json()); }).then(data=>{ if(!data)return; window.GUILDS=data.guilds||[]; renderGuild(); const sel=document.getElementById('li-guild-select'); sel.innerHTML='<option value="">Selecciona un servidor</option>'+(data.guilds||[]).map(g=>`<option value="${esc(g.id)}">${esc(g.name)}</option>`).join(''); document.querySelector('#login-wrap p').textContent='Elige un servidor donde tienes permisos y Abo está instalado.'; document.querySelector('#login-wrap button.btn-primary').textContent='Entrar al dashboard'; document.querySelector('#login-wrap button.btn-primary').onclick=enterWithSession; sel.style.display='block'; }).catch(()=>{}); }
 function showLoginErr(m){ const e=document.getElementById('li-err'); e.textContent=m; e.style.display='block'; }
 function logout(){ fetch('/auth/logout').finally(()=>{ sessionStorage.removeItem('aboDashboard'); location.reload(); }); }
 
@@ -466,6 +502,7 @@ async function apiFetch(path, opts={}){
 
 // ── Nav ───────────────────────────────────────────────────────────────────────
 function show(panel, btn){
+  document.querySelector('.sidebar').classList.remove('open');
   document.querySelectorAll('.panel').forEach(p=>p.classList.remove('active'));
   document.querySelectorAll('.nav-item').forEach(b=>b.classList.remove('active'));
   document.getElementById('panel-'+panel).classList.add('active');
@@ -487,13 +524,13 @@ function initDashboard(){
 }
 
 // ── Stats ─────────────────────────────────────────────────────────────────────
-function loadOverview(){
+function loadOverview(){ loadOverviewExtra();
   apiFetch('/api/stats/'+GUILD).then(d=>{
     document.getElementById('st-warns').textContent   = d.warns_total;
     document.getElementById('st-tickets').textContent = d.tickets_open;
     document.getElementById('st-exc').textContent     = d.exceptions_count;
     document.getElementById('st-mem').textContent     = d.memory_users;
-    const b=d.bot||{}; const online=!!b.online;
+    const b=d.bot||{}; const online=!!b.online; document.querySelector(".status-dot").classList.toggle("off",!online);
     document.getElementById('st-bot-online').textContent=online?'Online':'Offline';
     document.getElementById('st-bot-online').className='stat-value '+(online?'green':'red');
     const el=document.getElementById('bot-activity'); if(el) el.innerHTML=`<div class="activity-grid"><div><b>Versión</b><br><code>${esc(b.version||'2.0')}</code></div><div><b>Servidores</b><br>${Number(b.guild_count||0).toLocaleString()}</div><div><b>Usuarios</b><br>${Number(b.user_count||0).toLocaleString()}</div><div><b>Tiempo activo</b><br>${uptimeText(b.started_at)}</div></div>`;
@@ -507,7 +544,7 @@ function loadOverview(){
       ${d.tickets.map(t=>`<tr>
         <td><code>#${t.id}</code></td>
         <td>${esc(t.title)}</td>
-        <td><code>${t.opener_id}</code></td>
+        <td>${usr(t.opener_id)}</td>
         <td><span class="tag tag-${t.status==='open'?'open':'closed'}">${t.status}</span></td>
       </tr>`).join('')}
     </tbody></table>`;
@@ -520,7 +557,7 @@ function loadOverview(){
     el.innerHTML = `<table><thead><tr><th>ID</th><th>Usuario</th><th>Razón</th><th>Fecha</th></tr></thead><tbody>
       ${d.warns.map(w=>`<tr>
         <td><code>${w.id}</code></td>
-        <td><code>${w.user_id}</code></td>
+        <td>${usr(w.user_id)}</td>
         <td>${esc(w.reason)}</td>
         <td>${fmtDate(w.created_at)}</td>
       </tr>`).join('')}
@@ -689,7 +726,7 @@ function filterTicketRows(){
   if(!rows.length){ el.innerHTML=`<div class="empty">${ticketRows.length?'No hay tickets que coincidan con la búsqueda':'Sin tickets para este filtro'}</div>`; return; }
   el.innerHTML = `<div style="overflow-x:auto"><table><thead><tr><th>Ticket</th><th>Solicitante</th><th>Asunto</th><th>Asignación</th><th>Estado</th><th>Creado</th></tr></thead><tbody>
     ${rows.map(t=>`<tr class="ticket-row" onclick="showTicketDetails('${t.id}')" title="Ver detalles">
-      <td><code>#${Number(t.id)}</code></td><td><code>${esc(t.opener_id)}</code></td><td>${esc(t.title||'Sin título')}</td>
+      <td><code>#${Number(t.id)}</code></td><td>${usr(t.opener_id)}</td><td>${esc(t.title||'Sin título')}</td>
       <td>${t.claimed_by?`<code>${esc(t.claimed_by)}</code>`:'<span class="hint">Sin asignar</span>'}</td>
       <td><span class="tag tag-${t.status==='open'?'open':'closed'}">${t.status==='open'?'Abierto':'Cerrado'}</span></td><td>${fmtDate(t.created_at)}</td>
     </tr>`).join('')}
@@ -701,7 +738,7 @@ function showTicketDetails(id){
   document.getElementById('ticket-modal-title').textContent=`Ticket #${t.id} · ${t.status==='open'?'Abierto':'Cerrado'}`;
   document.getElementById('ticket-modal-subtitle').textContent=`Creado ${fmtDate(t.created_at)}`;
   document.getElementById('ticket-modal-details').textContent=t.details||'Este ticket no contiene detalles adicionales.';
-  document.getElementById('ticket-modal-meta').innerHTML=`Solicitante: <code>${esc(t.opener_id)}</code><br>Canal: <code>${esc(t.channel_id)}</code><br>Atendido por: <code>${esc(t.claimed_by||'Sin asignar')}</code><br>Cerrado por: <code>${esc(t.closed_by||'—')}</code><br>Cierre: ${fmtDate(t.closed_at)}`;
+  document.getElementById('ticket-modal-meta').innerHTML=`Solicitante: ${usr(t.opener_id)}<br>Canal: <code>${esc(t.channel_id)}</code><br>Atendido por: <code>${esc(t.claimed_by||'Sin asignar')}</code><br>Cerrado por: <code>${esc(t.closed_by||'—')}</code><br>Cierre: ${fmtDate(t.closed_at)}`;
   document.getElementById('ticket-modal').classList.add('open');
 }
 
@@ -714,7 +751,7 @@ function loadExceptions(){
     if(!d.exceptions.length){ el.innerHTML='<div class="empty">Sin excepciones</div>'; return; }
     el.innerHTML = `<table><thead><tr><th>User ID</th><th>Razón</th><th>Agregado por</th><th>Fecha</th><th></th></tr></thead><tbody>
       ${d.exceptions.map(e=>`<tr>
-        <td><code>${e.user_id}</code></td>
+        <td>${usr(e.user_id)}</td>
         <td>${esc(e.razon)}</td>
         <td><code>${e.added_by}</code></td>
         <td>${fmtDate(e.created_at)}</td>
@@ -754,9 +791,9 @@ function loadWarns(){
       el.innerHTML = `<table><thead><tr><th>ID</th><th>Usuario</th><th>Razón</th><th>Moderador</th><th>Fecha</th><th></th></tr></thead><tbody>
         ${d.warns.map(w=>`<tr>
           <td><code>${w.id}</code></td>
-          <td><code>${w.user_id}</code></td>
+          <td>${usr(w.user_id)}</td>
           <td>${esc(w.reason)}</td>
-          <td><code>${w.moderator_id}</code></td>
+          <td>${usr(w.moderator_id)}</td>
           <td>${fmtDate(w.created_at)}</td>
           <td><button class="btn btn-danger btn-sm" onclick="deleteWarn('${w.id}')">Quitar</button></td>
         </tr>`).join('')}
@@ -1049,6 +1086,58 @@ loadOAuthSession();
 
 // Enter en login
 
+
+// ── Mejoras: servidor, usuarios, gráficos, actividad ─────────────────────────
+function renderGuild(){
+  const g=(window.GUILDS||[]).find(x=>String(x.id)===String(GUILD));
+  const name=g?g.name:'Servidor '+GUILD;
+  const icon=g&&g.icon?`<img src="https://cdn.discordapp.com/icons/${esc(g.id)}/${esc(g.icon)}.png?size=64" style="width:14px;height:14px;border-radius:50%">`:'';
+  document.getElementById('sb-guild').innerHTML=icon+esc(name);
+  document.getElementById('tb-guild').textContent=name;
+  const sw=document.getElementById('tb-switch');
+  if(window.GUILDS&&window.GUILDS.length>1){
+    sw.innerHTML=window.GUILDS.map(x=>`<option value="${esc(x.id)}" ${String(x.id)===String(GUILD)?'selected':''}>${esc(x.name)}</option>`).join('');
+    sw.style.display=''; document.getElementById('tb-guild').style.display='none';
+  }
+}
+function switchGuild(id){ GUILD=id; try{sessionStorage.setItem('aboDashboard',JSON.stringify({API,GUILD,oauth:true}));}catch(e){} renderGuild(); initDashboard(); const a=document.querySelector('.nav-item.active'); if(a) a.click(); }
+
+const UCACHE={};
+function usr(id){ if(!id) return '—'; const u=UCACHE[id]; return u&&u.name?`<span class="usr"><img src="${esc(u.avatar)}" alt="">${esc(u.name)}</span>`:`<span class="usr" data-uid="${esc(String(id))}"><code>${esc(String(id))}</code></span>`; }
+let hydrateT=null;
+function hydrateUsers(){
+  const ids=[...new Set([...document.querySelectorAll('[data-uid]')].map(e=>e.dataset.uid))].filter(i=>!(UCACHE[i]&&UCACHE[i].name)).slice(0,25);
+  if(!ids.length||!GUILD) return;
+  apiFetch('/api/users/'+GUILD+'?ids='+ids.join(',')).then(m=>{
+    Object.entries(m).forEach(([i,u])=>{ if(u&&u.name) UCACHE[i]=u; });
+    document.querySelectorAll('[data-uid]').forEach(e=>{ const u=UCACHE[e.dataset.uid]; if(u) e.outerHTML=usr(e.dataset.uid); });
+  }).catch(()=>{});
+}
+new MutationObserver(()=>{ clearTimeout(hydrateT); hydrateT=setTimeout(hydrateUsers,150); }).observe(document.body,{childList:true,subtree:true});
+
+function ago(iso){ const s=Math.max(1,(Date.now()-new Date(iso+(iso.endsWith('Z')||iso.includes('+')?'':'Z')))/1000); const u=[[86400,'d'],[3600,'h'],[60,'min']]; for(const [n,l] of u) if(s>=n) return 'hace '+Math.floor(s/n)+' '+l; return 'ahora'; }
+function setDelta(id,cur,prev){ const el=document.getElementById(id); if(!el) return; if(!prev&&!cur){el.textContent='sin actividad (7 d)';el.className='delta';return;} const pct=prev?Math.round((cur-prev)/prev*100):100; el.textContent=(pct>=0?'↑ ':'↓ ')+Math.abs(pct)+'% vs semana anterior'; el.className='delta '+(id==='dl-warns'?(pct>0?'down':'up'):(pct>=0?'up':'down')); }
+function drawChart(t,w){
+  const W=560,H=190,pl=26,pb=22,pt=8,n=t.length,max=Math.max(1,...t.map(x=>x.n),...w.map(x=>x.n)),bw=(W-pl)/n,iw=Math.max(3,bw/2-3);
+  let g='';
+  for(let k=0;k<=3;k++){ const y=pt+(H-pt-pb)*(1-k/3); g+=`<line x1="${pl}" x2="${W}" y1="${y}" y2="${y}" stroke="#16222c"/><text x="0" y="${y+3}">${Math.round(max*k/3)}</text>`; }
+  t.forEach((d,i)=>{ const x=pl+i*bw+3, hh=(H-pt-pb)*d.n/max, hw=(H-pt-pb)*w[i].n/max;
+    g+=`<rect x="${x}" y="${H-pb-hh}" width="${iw}" height="${hh}" rx="2" fill="#16e6f5"><title>${d.day}: ${d.n} tickets</title></rect>`;
+    g+=`<rect x="${x+iw+2}" y="${H-pb-hw}" width="${iw}" height="${hw}" rx="2" fill="#fee75c"><title>${d.day}: ${w[i].n} warns</title></rect>`;
+    if(i%2===0) g+=`<text x="${x}" y="${H-6}">${d.day}</text>`; });
+  return `<svg class="chart" viewBox="0 0 ${W} ${H}" width="100%" style="display:block">${g}</svg>`;
+}
+function loadOverviewExtra(){
+  apiFetch('/api/overview/'+GUILD).then(d=>{
+    document.getElementById('ov-chart').innerHTML=drawChart(d.tickets.series,d.warns.series);
+    setDelta('dl-tickets',d.tickets.last7,d.tickets.prev7); setDelta('dl-warns',d.warns.last7,d.warns.prev7);
+  }).catch(()=>{ document.getElementById('ov-chart').innerHTML='<div class="empty">No se pudo cargar el gráfico</div>'; });
+  apiFetch('/api/activity/'+GUILD).then(d=>{
+    const el=document.getElementById('ov-feed');
+    if(!d.events.length){ el.innerHTML='<div class="empty">Sin actividad aún</div>'; return; }
+    el.innerHTML=d.events.map(e=>`<div class="feed-item"><div class="feed-ico">${e.kind==='ticket'?'🎫':'⚠️'}</div><div class="feed-body"><div>${usr(e.uid)} · ${esc(e.text)}</div><small>${e.kind==='ticket'?'Abrió un ticket':'Recibió un warn'} · ${ago(e.at)}</small></div></div>`).join('');
+  }).catch(()=>{});
+}
 </script>
 </body>
 </html>
