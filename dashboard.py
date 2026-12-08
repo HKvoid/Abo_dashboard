@@ -922,6 +922,59 @@ def get_stats(guild_id):
     })
 
 
+# ── Resumen: series, actividad y usuarios ─────────────────────────────────────
+def _series(table, guild_id):
+    rows = run_async(_fetch(
+        f"""SELECT to_char(d::date,'DD/MM') AS day, COALESCE(c.n,0)::int AS n
+            FROM generate_series(CURRENT_DATE-13, CURRENT_DATE, '1 day') d
+            LEFT JOIN (SELECT created_at::date AS day, COUNT(*) n FROM {table}
+                       WHERE guild_id=$1 AND created_at >= CURRENT_DATE-13 GROUP BY 1) c
+              ON c.day = d::date ORDER BY d""", guild_id))
+    return [{"day": r["day"], "n": r["n"]} for r in rows]
+
+@app.get("/api/overview/<int:guild_id>")
+@require_auth
+def get_overview(guild_id):
+    out = {}
+    for key, table in (("tickets", "tickets"), ("warns", "warns")):
+        ser = _series(table, guild_id)
+        vals = [x["n"] for x in ser]
+        out[key] = {"series": ser, "last7": sum(vals[7:]), "prev7": sum(vals[:7])}
+    return jsonify(out)
+
+@app.get("/api/activity/<int:guild_id>")
+@require_auth
+def get_activity(guild_id):
+    rows = run_async(_fetch(
+        """(SELECT 'ticket' AS kind, opener_id AS uid, title AS text, created_at FROM tickets WHERE guild_id=$1)
+           UNION ALL
+           (SELECT 'warn', user_id, reason, created_at FROM warns WHERE guild_id=$1)
+           ORDER BY created_at DESC LIMIT 10""", guild_id))
+    return jsonify({"events": [{"kind": r["kind"], "uid": str(r["uid"]), "text": r["text"][:120],
+                                "at": r["created_at"].isoformat()} for r in rows]})
+
+_USER_CACHE = {}
+async def _fetch_users(ids):
+    import asyncio
+    async def one(i):
+        if i in _USER_CACHE: return i, _USER_CACHE[i]
+        try:
+            u = await _discord_request("GET", f"https://discord.com/api/v10/users/{i}")
+            av = (f"https://cdn.discordapp.com/avatars/{i}/{u['avatar']}.png?size=64" if u.get("avatar")
+                  else f"https://cdn.discordapp.com/embed/avatars/{(int(i) >> 22) % 6}.png")
+            _USER_CACHE[i] = {"name": u.get("global_name") or u.get("username") or i, "avatar": av}
+            return i, _USER_CACHE[i]
+        except Exception:
+            return i, {"name": None, "avatar": None}
+    return dict(await asyncio.gather(*(one(i) for i in ids)))
+
+@app.get("/api/users/<int:guild_id>")
+@require_auth
+def get_users(guild_id):
+    ids = [i for i in request.args.get("ids", "").split(",") if i.isdigit()][:25]
+    return jsonify(run_async(_fetch_users(ids)) if ids else {})
+
+
 # ── Memoria IA ────────────────────────────────────────────────────────────────
 @app.delete("/api/memory/<int:guild_id>/<int:user_id>")
 @require_auth
