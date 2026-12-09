@@ -486,11 +486,20 @@ let ticketRows = [];
 
 // ── Auth ─────────────────────────────────────────────────────────────────────
 function loginDiscord(){ location.href=API+'/auth/discord'; }
-function enterWithSession(){ const select=document.getElementById('li-guild-select'); GUILD=select.value; if(!GUILD){showLoginErr('Selecciona un servidor');return;} sessionStorage.setItem('aboDashboard',JSON.stringify({API,GUILD,oauth:true})); finishLogin(); }
+function enterWithSession(){ const select=document.getElementById('li-guild-select'); GUILD=select.value; if(!GUILD){showLoginErr('Selecciona un servidor');return;} localStorage.setItem('aboDashboard',JSON.stringify({API,GUILD,oauth:true})); finishLogin(); }
 function finishLogin(){ document.getElementById('login-wrap').style.display='none'; document.getElementById('app-wrap').style.display=''; renderGuild(); initDashboard(); }
-function loadOAuthSession(){ fetch('/api/session').then(r=>r.json()).then(info=>{ if(!info.authenticated)return; API=window.location.origin; return fetch('/api/discord/guilds').then(r=>r.json()); }).then(data=>{ if(!data)return; window.GUILDS=data.guilds||[]; renderGuild(); const sel=document.getElementById('li-guild-select'); sel.innerHTML='<option value="">Selecciona un servidor</option>'+(data.guilds||[]).map(g=>`<option value="${esc(g.id)}">${esc(g.name)}</option>`).join(''); document.querySelector('#login-wrap p').textContent='Elige un servidor donde tienes permisos y Abo está instalado.'; document.querySelector('#login-wrap button.btn-primary').textContent='Entrar al dashboard'; document.querySelector('#login-wrap button.btn-primary').onclick=enterWithSession; sel.style.display='block'; }).catch(()=>{}); }
+function loadOAuthSession(){ fetch('/api/session').then(r=>r.json()).then(info=>{ if(!info.authenticated)return; API=window.location.origin; return fetch('/api/discord/guilds').then(r=>r.json()); }).then(data=>{ if(!data)return; window.GUILDS=data.guilds||[]; renderGuild(); const sel=document.getElementById('li-guild-select'); sel.innerHTML='<option value="">Selecciona un servidor</option>'+(data.guilds||[]).map(g=>`<option value="${esc(g.id)}">${esc(g.name)}</option>`).join(''); document.querySelector('#login-wrap p').textContent='Elige un servidor donde tienes permisos y Abo está instalado.'; document.querySelector('#login-wrap button.btn-primary').textContent='Entrar al dashboard'; document.querySelector('#login-wrap button.btn-primary').onclick=enterWithSession; sel.style.display='block'; autoEnter(data.guilds||[]); }).catch(()=>{}); }
+function autoEnter(guilds){
+  let saved=''; try{ saved=(JSON.parse(localStorage.getItem('aboDashboard')||'{}')||{}).GUILD||''; }catch(e){}
+  const pick=guilds.find(g=>String(g.id)===String(saved))||(guilds.length===1?guilds[0]:null);
+  if(!pick) return;
+  document.getElementById('li-guild-select').value=pick.id;
+  GUILD=String(pick.id);
+  try{ localStorage.setItem('aboDashboard',JSON.stringify({API,GUILD,oauth:true})); }catch(e){}
+  finishLogin();
+}
 function showLoginErr(m){ const e=document.getElementById('li-err'); e.textContent=m; e.style.display='block'; }
-function logout(){ fetch('/auth/logout').finally(()=>{ sessionStorage.removeItem('aboDashboard'); location.reload(); }); }
+function logout(){ fetch('/auth/logout').finally(()=>{ localStorage.removeItem('aboDashboard'); location.reload(); }); }
 
 // ── API helper ───────────────────────────────────────────────────────────────
 async function apiFetch(path, opts={}){
@@ -1100,7 +1109,7 @@ function renderGuild(){
     sw.style.display=''; document.getElementById('tb-guild').style.display='none';
   }
 }
-function switchGuild(id){ GUILD=id; try{sessionStorage.setItem('aboDashboard',JSON.stringify({API,GUILD,oauth:true}));}catch(e){} renderGuild(); initDashboard(); const a=document.querySelector('.nav-item.active'); if(a) a.click(); }
+function switchGuild(id){ GUILD=id; try{localStorage.setItem('aboDashboard',JSON.stringify({API,GUILD,oauth:true}));}catch(e){} renderGuild(); initDashboard(); const a=document.querySelector('.nav-item.active'); if(a) a.click(); }
 
 const UCACHE={};
 function usr(id){ if(!id) return '—'; const u=UCACHE[id]; return u&&u.name?`<span class="usr"><img src="${esc(u.avatar)}" alt="">${esc(u.name)}</span>`:`<span class="usr" data-uid="${esc(String(id))}"><code>${esc(String(id))}</code></span>`; }
