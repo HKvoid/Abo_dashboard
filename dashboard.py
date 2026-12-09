@@ -9,6 +9,7 @@ import threading
 import io
 import json
 import secrets
+from datetime import timedelta
 from urllib.parse import urlencode
 import asyncpg
 import aiohttp
@@ -43,6 +44,9 @@ app.config["SECRET_KEY"] = FLASK_SESSION_SECRET
 app.config["SESSION_COOKIE_HTTPONLY"] = True
 app.config["SESSION_COOKIE_SAMESITE"] = "Lax"
 app.config["SESSION_COOKIE_SECURE"] = os.getenv("SESSION_COOKIE_SECURE", "true").lower() == "true"
+# Sesión persistente: la cookie sobrevive al cerrar la pestaña/navegador y se renueva con el uso.
+app.config["PERMANENT_SESSION_LIFETIME"] = timedelta(days=int(os.getenv("SESSION_DAYS", "30")))
+app.config["SESSION_REFRESH_EACH_REQUEST"] = True
 app.config["MAX_CONTENT_LENGTH"] = MAX_IMAGE_BYTES + 64 * 1024  # margen para multipart/form-data
 app.wsgi_app = ProxyFix(app.wsgi_app, x_for=1, x_proto=1, x_host=1)
 
@@ -185,6 +189,7 @@ def discord_login():
     if not _oauth_enabled():
         return jsonify({"error": "OAuth de Discord no está configurado"}), 503
     state = secrets.token_urlsafe(32)
+    flask_session.permanent = True
     flask_session["oauth_state"] = state
     params = {"client_id": DISCORD_CLIENT_ID, "redirect_uri": DISCORD_REDIRECT_URI,
               "response_type": "code", "scope": "identify guilds", "state": state}
@@ -216,6 +221,7 @@ def discord_callback():
             permissions = int(guild.get("permissions", 0))
             if str(guild.get("id")) in bot_ids and (guild.get("owner") or permissions & (PERM_ADMINISTRATOR | PERM_MANAGE_GUILD)):
                 allowed.append({"id": str(guild["id"]), "name": guild.get("name", "Servidor"), "icon": guild.get("icon")})
+        flask_session.permanent = True
         flask_session["discord_user"] = {"id": str(user.get("id")), "username": user.get("username", "Usuario"), "avatar": user.get("avatar")}
         flask_session["discord_guilds"] = allowed
         return redirect(url_for("serve_dashboard"))

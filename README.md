@@ -19,3 +19,7 @@ FLASK_SESSION_SECRET=una-clave-larga-y-aleatoria
 ```
 
 El scope usado es `identify guilds`. `BOT_TOKEN` se utiliza para comprobar que Abo está presente en cada servidor. El acceso al dashboard se realiza exclusivamente mediante Discord OAuth2.
+
+## Sesión persistente
+
+La sesión dura 30 días (configurable con `SESSION_DAYS`) y se renueva con el uso. Mantén `FLASK_SESSION_SECRET` fijo en Render: si lo cambias, todas las sesiones se cierran.
