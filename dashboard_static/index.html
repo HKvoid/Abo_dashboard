@@ -422,9 +422,9 @@ tr:last-child td{border-bottom:none}
           <div class="form-group">
             <label>Modelo Groq</label>
             <select id="ia-model">
-              <option value="qwen/qwen3.8-27b">qwen/qwen3-8b-27b (actual)</option>
-              <option value="llama3-8b-8192">llama3-8b-8192</option>
-              <option value="llama3-70b-8192">llama3-70b-8192</option>
+              <option value="qwen/qwen3.8-27b">qwen/qwen3.8-27b (por defecto)</option>
+              <option value="openai/gpt-oss-20b">openai/gpt-oss-20b</option>
+              <option value="openai/gpt-oss-120b">openai/gpt-oss-120b</option>
               <option value="mixtral-8x7b-32768">mixtral-8x7b-32768</option>
             </select>
           </div>
@@ -580,7 +580,7 @@ function loadSettings(){
     setVal('tk-cat', s.ticket_category_id||''); setVal('tk-role', s.ticket_staff_role_id||''); setVal('tk-log', s.ticket_log_channel_id||'');
     setCheck('am-timeout-en', s.am_timeout_enabled !== 'false'); setCheck('am-ban-en', s.am_ban_enabled !== 'false');
     setVal('am-timeout-n', s.am_timeout_warns||'3'); setVal('am-ban-n', s.am_ban_warns||'5');
-    setVal('ia-prompt', s.ia_system_prompt||getVal('ia-prompt')); setVal('ia-model', s.ia_model||getVal('ia-model'));
+    setVal('ia-prompt', s.ia_system_prompt||getVal('ia-prompt')); setVal('ia-model', s.ia_model||getVal('ia-model')); { const m=document.getElementById('ia-model'); if(m && m.selectedIndex<0) m.selectedIndex=0; }
     setVal('ia-temp', s.ia_temperature||'0.9'); setVal('ia-tokens', s.ia_max_tokens||'500'); setVal('ia-history', s.ia_history_limit||'30');
     renderChips('staff-chips', (s.roles_comandos||'').split(',').map(v=>v.trim()).filter(Boolean), 'staff');
   }).catch(()=>toast('No se pudieron cargar los ajustes','error'));
