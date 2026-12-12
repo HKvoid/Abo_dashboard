@@ -147,6 +147,21 @@ tr:last-child td{border-bottom:none}
  .sidebar{display:flex;transform:translateX(-100%);transition:transform .2s;z-index:40}.sidebar.open{transform:none}
  .content{padding:16px}.topbar{padding:0 14px}.topbar-title{flex:1}
 }
+
+/* ── Dirección Community: misma paleta Abo + lavanda de apoyo ── */
+:root{--community:#a78bfa;--community-soft:rgba(167,139,250,.16);--surface-2:#071018}
+body{background:radial-gradient(circle at 78% 0%,rgba(22,230,245,.07),transparent 28%),var(--bg)}
+.sidebar{background:linear-gradient(180deg,#05080b 0%,#071018 100%)}
+.sidebar-header{padding:22px 18px 18px}.bot-avatar{background:linear-gradient(135deg,var(--blurple),var(--community));border-radius:14px;width:46px;height:46px}
+.nav-label{margin-top:8px}.nav-item{padding:10px 12px;border-radius:9px}.nav-item.active{background:linear-gradient(90deg,rgba(22,230,245,.18),rgba(167,139,250,.10));box-shadow:inset 3px 0 0 var(--blurple),0 8px 24px rgba(0,0,0,.18)}
+.main{background:transparent}.topbar{height:64px;background:rgba(5,8,11,.86);backdrop-filter:blur(12px);padding:0 34px}.topbar-title{color:var(--text)}
+.content{max-width:1440px;padding:34px 40px 48px}.section-heading{font-size:28px;letter-spacing:-.035em;line-height:1.15}.section-sub{max-width:620px;margin-bottom:0}
+.overview-hero{display:flex;align-items:flex-end;justify-content:space-between;gap:24px;margin-bottom:26px;padding:8px 2px 4px}.eyebrow{font-size:10px;letter-spacing:.16em;color:var(--blurple);font-weight:700;margin-bottom:10px}.hero-action{white-space:nowrap;padding:11px 16px;border-radius:9px;background:linear-gradient(135deg,var(--blurple),#0fb5c2);box-shadow:0 10px 26px rgba(22,230,245,.17)}
+.overview-stats{grid-template-columns:repeat(4,minmax(0,1fr));gap:16px;margin-bottom:20px}.community-stat{display:flex;align-items:center;gap:13px;padding:17px 18px;background:linear-gradient(145deg,rgba(11,16,21,.98),rgba(7,16,24,.92));border-color:rgba(22,230,245,.13);min-height:104px}.community-stat::after{height:1px;opacity:.35}.community-stat .stat-value{font-size:25px}.community-stat .delta{white-space:nowrap}.stat-icon{width:38px;height:38px;border-radius:12px;display:grid;place-items:center;font-size:19px;font-weight:700;background:var(--community-soft);color:var(--community);flex:none}.stat-icon.cyan{background:rgba(22,230,245,.13);color:var(--blurple)}.stat-icon.mint{background:rgba(87,242,135,.13);color:var(--green)}.stat-icon.amber{background:rgba(254,222,92,.13);color:var(--yellow)}
+.community-grid{display:grid;grid-template-columns:minmax(0,1.55fr) minmax(300px,.78fr);gap:18px;align-items:stretch}.community-grid>.card{margin-bottom:18px}.card{background:linear-gradient(145deg,rgba(11,16,21,.98),rgba(7,16,24,.96));border-color:rgba(22,230,245,.12);border-radius:14px;padding:21px 22px;box-shadow:0 16px 40px rgba(0,0,0,.14)}.card-title{font-size:14px;margin-bottom:17px}.card-title>span:first-child{color:var(--blurple)}.card-link{margin-left:auto;font-size:11px;color:var(--blurple);font-weight:600}.legend{margin-bottom:10px}.chart{min-height:205px}.pending-card{min-height:286px}.feed-item{padding:10px 0}.feed-ico{border-radius:10px;color:var(--blurple);background:rgba(22,230,245,.08)}
+.community-lower-grid{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(280px,.75fr);gap:18px}.quick-actions{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}.quick-actions button{position:relative;text-align:left;background:var(--surface-2);color:var(--text);border:1px solid var(--border);border-radius:10px;padding:14px 28px 14px 13px;cursor:pointer;min-height:86px;font:inherit;transition:transform .15s,border-color .15s,background .15s}.quick-actions button:hover{transform:translateY(-2px);border-color:var(--blurple);background:rgba(22,230,245,.07)}.quick-actions b,.quick-actions small{display:block}.quick-actions b{font-size:12px}.quick-actions small{color:var(--muted);font-size:11px;line-height:1.35;margin-top:5px}.quick-actions span{position:absolute;right:11px;top:50%;color:var(--blurple);font-size:20px}.health-status{display:flex;align-items:center;gap:11px;padding:13px;border:1px solid rgba(87,242,135,.18);background:rgba(87,242,135,.06);border-radius:10px}.health-status strong,.health-status small{display:block}.health-status strong{font-size:15px}.health-status small{color:var(--muted);font-size:11px;margin-top:2px}.bot-metrics{margin-top:14px;padding-top:12px;border-top:1px solid var(--border)}.compact-table-card{padding-bottom:14px}.compact-table-card .card-title{margin-bottom:8px}
+@media(max-width:980px){.overview-stats{grid-template-columns:repeat(2,1fr)}.community-grid,.community-lower-grid{grid-template-columns:1fr}.quick-actions{grid-template-columns:repeat(3,1fr)}}
+@media(max-width:720px){.content{padding:22px 16px 34px}.topbar{padding:0 14px}.overview-hero{align-items:flex-start;flex-direction:column}.hero-action{width:100%;justify-content:center}.overview-stats{grid-template-columns:1fr 1fr;gap:10px}.community-stat{padding:13px}.stat-icon{width:32px;height:32px;font-size:16px}.community-stat .stat-value{font-size:21px}.quick-actions{grid-template-columns:1fr}.community-grid{gap:0}}
 </style>
 </head>
 <body>
@@ -197,20 +212,24 @@ tr:last-child td{border-bottom:none}
 
     <!-- ═══ RESUMEN ═══ -->
     <div class="panel active" id="panel-overview">
-      <div class="section-heading">Panel de Control</div>
-      <div class="section-sub">Estado en tiempo real de la base de datos de Abo</div>
-      <div class="stats-row">
-        <div class="stat-card"><div class="stat-label">Warns totales</div><div class="stat-value yellow" id="st-warns">…</div><div class="delta" id="dl-warns"></div></div>
-        <div class="stat-card"><div class="stat-label">Tickets abiertos</div><div class="stat-value green" id="st-tickets">…</div><div class="delta" id="dl-tickets"></div></div>
-        <div class="stat-card"><div class="stat-label">Excepciones purga</div><div class="stat-value blue" id="st-exc">…</div></div>
-        <div class="stat-card"><div class="stat-label">Usuarios con memoria IA</div><div class="stat-value blue" id="st-mem">…</div></div>
-        <div class="stat-card"><div class="stat-label">Estado del bot</div><div class="stat-value green" id="st-bot-online">…</div></div>
+      <div class="overview-hero">
+        <div></div>
+        <button class="btn btn-primary hero-action" onclick="show('tickets',document.querySelector('.nav-item[onclick*=\"tickets\"]'))">＋ Configuración rápida</button>
       </div>
-      <div class="ov-grid">
+      <div class="stats-row overview-stats">
+        <div class="stat-card community-stat"><div class="stat-icon cyan">◉</div><div><div class="stat-label">Warns totales</div><div class="stat-value yellow" id="st-warns">…</div><div class="delta" id="dl-warns"></div></div></div>
+        <div class="stat-card community-stat"><div class="stat-icon violet">▣</div><div><div class="stat-label">Tickets abiertos</div><div class="stat-value green" id="st-tickets">…</div><div class="delta" id="dl-tickets"></div></div></div>
+        <div class="stat-card community-stat"><div class="stat-icon mint">♧</div><div><div class="stat-label">Excepciones purga</div><div class="stat-value blue" id="st-exc">…</div><div class="delta">Reglas personalizadas</div></div></div>
+        <div class="stat-card community-stat"><div class="stat-icon amber">✦</div><div><div class="stat-label">Memorias IA</div><div class="stat-value blue" id="st-mem">…</div><div class="delta">Usuarios activos</div></div></div>
+      </div>
+      <div class="community-grid">
         <div class="card"><div class="card-title">📈 Actividad · últimos 14 días</div><div class="legend"><span><i style="background:#16e6f5"></i>Tickets</span><span><i style="background:#fee75c"></i>Warns</span></div><div id="ov-chart"><div class="spinner"></div></div></div>
         <div class="card"><div class="card-title">🕒 Últimos eventos</div><div id="ov-feed"><div class="spinner"></div></div></div>
       </div>
-      <div class="card" id="bot-activity-card"><div class="card-title">📡 Actividad del bot</div><div id="bot-activity" class="hint">Cargando estado…</div></div>
+      <div class="community-lower-grid">
+        <div class="card quick-card"><div class="card-title"><span>✦</span> Configuración rápida</div><div class="quick-actions"><button type="button" onclick="show('tickets',document.querySelector('.nav-item[onclick*=\"tickets\"]'))"><b>🎫 Tickets</b><small>Organiza las solicitudes de soporte</small><span>›</span></button><button type="button" onclick="show('autoroles',document.querySelector('.nav-item[onclick*=\"autoroles\"]'))"><b>🏷️ Autoroles</b><small>Automatiza la bienvenida y los roles</small><span>›</span></button><button type="button" onclick="show('moderation',document.querySelector('.nav-item[onclick*=\"moderation\"]'))"><b>🛡️ Moderación</b><small>Protege tu comunidad con reglas claras</small><span>›</span></button></div></div>
+        <div class="card bot-health-card" id="bot-activity-card"><div class="card-title"><span>♥</span> Salud de Abo <span class="card-link">Ver detalles ›</span></div><div class="health-status"><span class="status-dot"></span><div><strong id="st-bot-online">En línea</strong><small>El bot está conectado y listo para ayudarte.</small></div></div><div id="bot-activity" class="bot-metrics hint">Cargando estado…</div></div>
+      </div>
       <div class="card">
         <div class="card-title">🎫 Tickets recientes</div>
         <div id="ov-tickets"><div class="empty"><div class="spinner"></div></div></div>
