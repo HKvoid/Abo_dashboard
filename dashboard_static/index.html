@@ -196,6 +196,7 @@ body{background:radial-gradient(circle at 78% 0%,rgba(22,230,245,.07),transparen
     <button class="nav-item" onclick="show('ia',this)"><span>🤖</span> IA</button>
     <div class="nav-label">Sistema</div>
     <button class="nav-item" onclick="show('permisos',this)"><span>🔐</span> Permisos</button>
+    <button class="nav-item" onclick="show('prefix',this)"><span>⌨️</span> Prefix</button>
   </nav>
   <div class="sidebar-footer"><code>Neon Postgres · Flask API</code></div>
 </aside>
@@ -495,6 +496,39 @@ body{background:radial-gradient(circle at 78% 0%,rgba(22,230,245,.07),transparen
       </div>
     </div>
 
+    <!-- ═══ PREFIX ═══ -->
+    <div class="panel" id="panel-prefix">
+      <div class="section-heading">Prefix</div>
+      <div class="section-sub">Configura cómo se ejecutan los comandos de texto en este servidor. Los comandos slash siguen disponibles.</div>
+      <div class="card">
+        <div class="card-title">⌨️ Prefijo de comandos <span class="badge">1 SÍMBOLO · 1–4 LETRAS</span></div>
+        <div class="form-group">
+          <label for="command-prefix">Prefijo</label>
+          <input type="text" id="command-prefix" maxlength="4" placeholder="? o Abo" autocomplete="off" oninput="updatePrefixPreview()">
+          <div class="hint">Usa un signo, como <code>?</code>, o una palabra de máximo 4 letras, como <code>Abo</code>. No escribas el espacio final.</div>
+        </div>
+        <div class="preview-embed" id="prefix-preview">Prueba: <code>?explotar @usuario</code></div>
+        <div class="form-group" style="margin-top:16px">
+          <label for="explotar-gif-url">GIF de explotar (opcional)</label>
+          <input type="url" id="explotar-gif-url" maxlength="1000" placeholder="https://media.tenor.com/.../explosion.gif" autocomplete="off">
+        </div>
+        <div class="form-row">
+          <div class="form-group"><label for="mute-gif-url">GIF de mute (opcional)</label><input type="url" id="mute-gif-url" maxlength="1000" placeholder="https://.../mute.gif" autocomplete="off"></div>
+          <div class="form-group"><label for="warn-gif-url">GIF de warn (opcional)</label><input type="url" id="warn-gif-url" maxlength="1000" placeholder="https://.../warn.gif" autocomplete="off"></div>
+        </div>
+        <div class="form-group"><label for="limpia-gif-url">GIF de limpia (opcional)</label><input type="url" id="limpia-gif-url" maxlength="1000" placeholder="https://.../limpia.gif" autocomplete="off"></div>
+        <div class="hint">Pega enlaces de Tenor, Giphy u otro servicio. Déjalos vacíos para no mostrar imagen. Comandos: <code>/explotar</code>, <code>/mute</code>, <code>/warn</code> y <code>/limpia</code>, además de sus versiones por prefijo.</div>
+        <div class="actions-bar">
+          <button class="btn btn-ghost" onclick="loadSettings()">Descartar</button>
+          <button class="btn btn-primary" onclick="savePrefix()">Guardar prefijo y GIFs</button>
+        </div>
+      </div>
+      <div class="card">
+        <div class="card-title">ℹ️ Ejemplos</div>
+        <div class="hint"><code>?ban @usuario</code> · si eliges <code>?</code><br><code>Abo ban @usuario</code> · si eliges <code>Abo</code><br>Los permisos son los mismos que para los comandos slash.</div>
+      </div>
+    </div>
+
   </div><!-- /content -->
 </div><!-- /main -->
 </div><!-- /app-wrap -->
@@ -512,7 +546,7 @@ body{background:radial-gradient(circle at 78% 0%,rgba(22,230,245,.07),transparen
 <script>
 // ── State ────────────────────────────────────────────────────────────────────
 let API = '', GUILD = '';
-const TITLES = {overview:'Resumen',tickets:'Tickets',autoroles:'Autoroles',moderation:'Moderación',warns:'Warns',ia:'IA',permisos:'Permisos'};
+const TITLES = {overview:'Resumen',tickets:'Tickets',autoroles:'Autoroles',moderation:'Moderación',warns:'Warns',ia:'IA',permisos:'Permisos',prefix:'Prefix'};
 let warnOffset = 0, warnTotal = 0;
 const WARN_LIMIT = 20;
 let ticketRows = [];
@@ -615,6 +649,7 @@ function loadSettings(){
     setVal('am-timeout-n', s.am_timeout_warns||'3'); setVal('am-ban-n', s.am_ban_warns||'5');
     setVal('ia-prompt', s.ia_system_prompt||getVal('ia-prompt')); setVal('ia-model', s.ia_model||getVal('ia-model')); { const m=document.getElementById('ia-model'); if(m && m.selectedIndex<0) m.selectedIndex=0; }
     setVal('ia-temp', s.ia_temperature||'0.9'); setVal('ia-tokens', s.ia_max_tokens||'500'); setVal('ia-history', s.ia_history_limit||'30');
+    setVal('command-prefix', s.command_prefix||'!'); setVal('explotar-gif-url', s.explotar_gif_url||''); setVal('mute-gif-url', s.mute_gif_url||''); setVal('warn-gif-url', s.warn_gif_url||''); setVal('limpia-gif-url', s.limpia_gif_url||''); updatePrefixPreview();
     renderRoleChips('staff-chips', (s.roles_comandos||'').split(',').map(v=>v.trim()).filter(Boolean));
     renderRoleChips('scan-role-chips', (s.scan_role_ids||'').split(',').map(v=>v.trim()).filter(Boolean));
     loadConfigurableRoles();
@@ -738,6 +773,20 @@ function savePermisos(){
   apiFetch('/api/settings/'+GUILD, {method:'POST', body:JSON.stringify(data)})
     .then(()=>toast('Permisos guardados ✅'))
     .catch(()=>toast('Error al guardar','error'));
+}
+
+function updatePrefixPreview(){
+  const prefix=(getVal('command-prefix')||'?').trim()||'?';
+  const el=document.getElementById('prefix-preview');
+  if(el) el.innerHTML=`Prueba: <code>${esc(prefix)}explotar @usuario</code>`;
+}
+function savePrefix(){
+  const prefix=getVal('command-prefix').trim();
+  if(!/^(?:[A-Za-z]{1,4}|[^A-Za-z0-9\s])$/.test(prefix)){toast('Usa un símbolo o una palabra de 1 a 4 letras, sin espacios','error');return;}
+  const gifs={explotar_gif_url:getVal('explotar-gif-url').trim(),mute_gif_url:getVal('mute-gif-url').trim(),warn_gif_url:getVal('warn-gif-url').trim(),limpia_gif_url:getVal('limpia-gif-url').trim()};
+  if(Object.values(gifs).some(url=>url && !/^https?:\/\/[^\s]{1,990}$/i.test(url))){toast('Cada GIF debe ser una URL http:// o https:// válida','error');return;}
+  apiFetch('/api/settings/'+GUILD,{method:'POST',body:JSON.stringify({command_prefix:prefix,...gifs})})
+    .then(()=>toast('Prefijo guardado ✅')).catch(e=>toast(e.message||'Error al guardar','error'));
 }
 
 function clearMemory(){
