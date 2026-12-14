@@ -340,6 +340,10 @@ body{background:radial-gradient(circle at 78% 0%,rgba(22,230,245,.07),transparen
           <label>Descripción</label>
           <textarea id="ar-description" maxlength="1000" oninput="updateAutorolePreview()">Haz clic en un botón para obtener o quitar un rol.</textarea>
         </div>
+        <div class="toggle-row" style="margin-top:14px">
+          <div class="toggle-info"><strong>Solo uno</strong><span>Al elegir un rol, quita los demás roles de este panel</span></div>
+          <label class="toggle"><input type="checkbox" id="ar-single-choice"><div class="toggle-track"></div><div class="toggle-thumb"></div></label>
+        </div>
 
         <!-- Botones -->
         <div class="form-group" style="margin-top:4px">
@@ -373,7 +377,7 @@ body{background:radial-gradient(circle at 78% 0%,rgba(22,230,245,.07),transparen
     <!-- ═══ MODERACIÓN ═══ -->
     <div class="panel" id="panel-moderation">
       <div class="section-heading">Moderación</div>
-      <div class="section-sub">Auto-Mod y excepciones de purga AFK</div>
+      <div class="section-sub">Auto-Mod, roles del escaneo y excepciones de purga AFK</div>
       <div class="card">
         <div class="card-title">🤖 Umbrales Auto-Mod</div>
         <div class="toggle-row">
@@ -392,6 +396,16 @@ body{background:radial-gradient(circle at 78% 0%,rgba(22,230,245,.07),transparen
         <div class="actions-bar">
           <button class="btn btn-primary" onclick="saveAutoMod()">Guardar Auto-Mod</button>
         </div>
+      </div>
+      <div class="card">
+        <div class="card-title">🔎 Roles para /scan <span class="badge">10 DÍAS</span></div>
+        <div class="hint">Se revisarán los miembros que tengan cualquiera de estos roles. El escaneo ya no depende de un rol fijo llamado “Miembro”.</div>
+        <div class="chips" id="scan-role-chips" style="margin-top:12px"></div>
+        <div class="form-row" style="margin-top:14px">
+          <div class="form-group"><select id="new-scan-role"><option value="">Cargando roles…</option></select></div>
+          <div><label>&nbsp;</label><button class="btn btn-primary" onclick="addRoleChip('scan')">Agregar rol</button></div>
+        </div>
+        <div class="actions-bar"><button class="btn btn-primary" onclick="saveScanRoles()">Guardar roles de scan</button></div>
       </div>
       <div class="card">
         <div class="card-title">🛡️ Excepciones de purga AFK <span class="badge">purgaexc</span></div>
@@ -472,7 +486,7 @@ body{background:radial-gradient(circle at 78% 0%,rgba(22,230,245,.07),transparen
         <div class="card-title">🔐 Roles de staff <span class="badge">ROLES_COMANDOS</span></div>
         <div class="chips" id="staff-chips"></div>
         <div class="form-row" style="margin-top:14px">
-          <div class="form-group"><input type="text" id="new-staff" placeholder="Nombre exacto del rol"></div>
+          <div class="form-group"><select id="new-staff"><option value="">Cargando roles…</option></select></div>
           <div><label>&nbsp;</label><button class="btn btn-primary" onclick="addRoleChip('staff')">Agregar</button></div>
         </div>
       </div>
@@ -601,7 +615,9 @@ function loadSettings(){
     setVal('am-timeout-n', s.am_timeout_warns||'3'); setVal('am-ban-n', s.am_ban_warns||'5');
     setVal('ia-prompt', s.ia_system_prompt||getVal('ia-prompt')); setVal('ia-model', s.ia_model||getVal('ia-model')); { const m=document.getElementById('ia-model'); if(m && m.selectedIndex<0) m.selectedIndex=0; }
     setVal('ia-temp', s.ia_temperature||'0.9'); setVal('ia-tokens', s.ia_max_tokens||'500'); setVal('ia-history', s.ia_history_limit||'30');
-    renderChips('staff-chips', (s.roles_comandos||'').split(',').map(v=>v.trim()).filter(Boolean), 'staff');
+    renderRoleChips('staff-chips', (s.roles_comandos||'').split(',').map(v=>v.trim()).filter(Boolean));
+    renderRoleChips('scan-role-chips', (s.scan_role_ids||'').split(',').map(v=>v.trim()).filter(Boolean));
+    loadConfigurableRoles();
   }).catch(()=>toast('No se pudieron cargar los ajustes','error'));
 }
 
@@ -793,7 +809,7 @@ function addException(){
   const uid    = getVal('exc-uid').trim();
   const reason = getVal('exc-reason').trim() || 'Agregado desde dashboard';
   if(!/^\d{15,20}$/.test(uid)){ toast('ID de usuario inválido','error'); return; }
-  apiFetch('/api/purge-exceptions/'+GUILD, {method:'POST', body:JSON.stringify({user_id:uid, razon:reason, added_by:'0'})})
+  apiFetch('/api/purge-exceptions/'+GUILD, {method:'POST', body:JSON.stringify({user_id:uid, razon:reason})})
     .then(()=>{ toast('Excepción agregada ✅'); setVal('exc-uid',''); setVal('exc-reason',''); loadExceptions(); })
     .catch(()=>toast('Error al agregar','error'));
 }
@@ -842,21 +858,30 @@ function deleteWarn(id){
 }
 
 // ── Permisos chips ────────────────────────────────────────────────────────────
-function renderChips(containerId, values, type){
-  const el = document.getElementById(containerId);
-  el.innerHTML = values.map(v=>`<div class="chip" data-val="${esc(v)}">${esc(v)}<button class="chip-remove" onclick="removeChip(this)">×</button></div>`).join('');
+let configurableRoles = [];
+function roleLabel(id){ const r=configurableRoles.find(x=>String(x.id)===String(id)); return r ? `${r.name} · ${id}` : `Rol ${id}`; }
+function renderRoleChips(containerId, values){
+  const el=document.getElementById(containerId); if(!el)return;
+  el.innerHTML=values.map(v=>`<div class="chip" data-val="${esc(v)}">${esc(roleLabel(v))}<button class="chip-remove" onclick="removeChip(this)">×</button></div>`).join('');
+}
+function loadConfigurableRoles(){
+  return apiFetch('/api/roles/'+GUILD).then(d=>{
+    configurableRoles=d.roles||[];
+    ['new-staff','new-scan-role'].forEach(id=>{ const el=document.getElementById(id); if(!el)return; el.innerHTML='<option value="">Selecciona un rol</option>'+configurableRoles.map(r=>`<option value="${esc(r.id)}">${esc(r.name)}</option>`).join(''); });
+    document.querySelectorAll('#staff-chips .chip,#scan-role-chips .chip').forEach(c=>{ c.innerHTML=`${esc(roleLabel(c.dataset.val))}<button class="chip-remove" onclick="removeChip(this)">×</button>`; });
+  }).catch(()=>{});
 }
 function removeChip(btn){ btn.closest('.chip').remove(); }
 function addRoleChip(type){
-  const inputId = type==='staff' ? 'new-staff' : 'new-scolor';
-  const containerId = type==='staff' ? 'staff-chips' : 'scolor-chips';
-  const val = getVal(inputId).trim();
-  if(!val) return;
-  const div = document.createElement('div');
-  div.className='chip'; div.dataset.val=val;
-  div.innerHTML=`${esc(val)}<button class="chip-remove" onclick="removeChip(this)">×</button>`;
-  document.getElementById(containerId).appendChild(div);
-  setVal(inputId,'');
+  const inputId=type==='staff'?'new-staff':'new-scan-role'; const containerId=type==='staff'?'staff-chips':'scan-role-chips';
+  const val=getVal(inputId).trim(); if(!val)return;
+  if([...document.querySelectorAll('#'+containerId+' .chip')].some(c=>c.dataset.val===val))return;
+  const div=document.createElement('div'); div.className='chip'; div.dataset.val=val; div.innerHTML=`${esc(roleLabel(val))}<button class="chip-remove" onclick="removeChip(this)">×</button>`;
+  document.getElementById(containerId).appendChild(div); setVal(inputId,'');
+}
+function saveScanRoles(){
+  const ids=[...document.querySelectorAll('#scan-role-chips .chip')].map(c=>c.dataset.val).join(',');
+  apiFetch('/api/settings/'+GUILD,{method:'POST',body:JSON.stringify({scan_role_ids:ids})}).then(()=>toast('Roles de scan guardados ✅')).catch(()=>toast('Error al guardar','error'));
 }
 
 // ── Creador del panel de tickets ──────────────────────────────────────────────
@@ -942,6 +967,7 @@ function selectAutorolePanel(){
   document.getElementById('ar-title').value = panel.title;
   document.getElementById('ar-description').value = panel.description;
   document.getElementById('ar-image').value = panel.image_url || '';
+  document.getElementById('ar-single-choice').checked = !!panel.single_choice;
   const hex = '#' + (panel.color||5793266).toString(16).padStart(6,'0');
   document.getElementById('ar-color-picker').value = hex;
   document.getElementById('ar-color-hex').value = hex;
@@ -957,6 +983,7 @@ function newAutorolePanel(notify=true){
   document.getElementById('ar-title').value = '';
   document.getElementById('ar-description').value = 'Haz clic en un botón para obtener o quitar un rol.';
   document.getElementById('ar-image').value = '';
+  document.getElementById('ar-single-choice').checked = false;
   document.getElementById('ar-color-picker').value = '#5865f2';
   document.getElementById('ar-color-hex').value = '#5865f2';
   renderArButtons([]);
@@ -986,6 +1013,7 @@ function saveAutorolePanel(){
     name, title,
     description: document.getElementById('ar-description').value,
     image_url: document.getElementById('ar-image').value.trim(),
+    single_choice: document.getElementById('ar-single-choice').checked,
     color, buttons,
   };
   const method = arEditingId ? 'PUT' : 'POST';
