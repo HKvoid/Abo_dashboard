@@ -70,7 +70,7 @@ CREATE TABLE IF NOT EXISTS tickets (
     closed_at TIMESTAMPTZ,
     transcript_message_id BIGINT,
     transcript_url TEXT,
-    transcript_html BYTEA
+    transcript_html BYTEA  -- legado; ya no se generan transcripciones
 );
 ALTER TABLE tickets ADD COLUMN IF NOT EXISTS transcript_html BYTEA;
 CREATE INDEX IF NOT EXISTS idx_tickets_guild_opener_status
@@ -109,12 +109,14 @@ CREATE TABLE IF NOT EXISTS autorole_panels (
     description TEXT NOT NULL DEFAULT 'Haz clic en un botón para obtener o quitar un rol.',
     color INTEGER NOT NULL DEFAULT 5793266,
     image_url TEXT NOT NULL DEFAULT '',
+    single_choice BOOLEAN NOT NULL DEFAULT FALSE,
     channel_id BIGINT,
     message_id BIGINT,
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     UNIQUE (guild_id, name)
 );
+ALTER TABLE autorole_panels ADD COLUMN IF NOT EXISTS single_choice BOOLEAN NOT NULL DEFAULT FALSE;
 CREATE TABLE IF NOT EXISTS autorole_buttons (
     id BIGSERIAL PRIMARY KEY,
     panel_id BIGINT NOT NULL REFERENCES autorole_panels(id) ON DELETE CASCADE,

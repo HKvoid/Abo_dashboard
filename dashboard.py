@@ -1,5 +1,5 @@
 """
-dashboard.py — Web Service standalone para Render.
+dashboard.py — Web Service standalone para Railway.
 El pool asyncpg se inicializa dentro del worker con before_request,
 porque on_starting corre en el master y los workers no heredan el loop.
 """
@@ -9,6 +9,7 @@ import threading
 import io
 import json
 import secrets
+import time
 from datetime import timedelta
 from urllib.parse import urlencode
 import asyncpg
@@ -119,6 +120,13 @@ def before_request():
     if request.path != "/health":
         _ensure_initialized()
 
+@app.after_request
+def security_headers(response):
+    response.headers.setdefault("X-Content-Type-Options", "nosniff")
+    response.headers.setdefault("X-Frame-Options", "SAMEORIGIN")
+    response.headers.setdefault("Referrer-Policy", "strict-origin-when-cross-origin")
+    return response
+
 
 def run_async(coro):
     return asyncio.run_coroutine_threadsafe(coro, _loop).result(timeout=15)
@@ -223,6 +231,8 @@ def discord_callback():
                 allowed.append({"id": str(guild["id"]), "name": guild.get("name", "Servidor"), "icon": guild.get("icon")})
         flask_session.permanent = True
         flask_session["discord_user"] = {"id": str(user.get("id")), "username": user.get("username", "Usuario"), "avatar": user.get("avatar")}
+        flask_session["oauth_access_token"] = access
+        flask_session["guilds_checked_at"] = time.time()
         flask_session["discord_guilds"] = allowed
         return redirect(url_for("serve_dashboard"))
     except (KeyError, RuntimeError, TypeError, ValueError) as error:
@@ -248,16 +258,39 @@ def get_oauth_guilds():
 
 
 # ── Auth ──────────────────────────────────────────────────────────────────────
+def _refresh_session_guilds():
+    access = flask_session.get("oauth_access_token")
+    if not access or not BOT_TOKEN:
+        return False
+    user_guilds = run_async(_oauth_request("GET", f"{DISCORD_API}/users/@me/guilds", headers={"Authorization": f"Bearer {access}"}))
+    bot_guilds = run_async(_oauth_request("GET", f"{DISCORD_API}/users/@me/guilds", headers={"Authorization": f"Bot {BOT_TOKEN}"}))
+    bot_ids = {str(g.get("id")) for g in bot_guilds}
+    allowed = []
+    for guild in user_guilds:
+        permissions = int(guild.get("permissions", 0))
+        if str(guild.get("id")) in bot_ids and (guild.get("owner") or permissions & (PERM_ADMINISTRATOR | PERM_MANAGE_GUILD)):
+            allowed.append({"id": str(guild["id"]), "name": guild.get("name", "Servidor"), "icon": guild.get("icon")})
+    flask_session["discord_guilds"] = allowed
+    flask_session["guilds_checked_at"] = time.time()
+    return True
+
 def require_auth(f):
     @wraps(f)
     def decorated(*args, **kwargs):
         user = flask_session.get("discord_user")
-        if user:
-            requested_guild = kwargs.get("guild_id")
-            if requested_guild is not None and str(requested_guild) not in {str(g["id"]) for g in flask_session.get("discord_guilds", [])}:
-                return jsonify({"error": "No tienes permisos para este servidor"}), 403
-            return f(*args, **kwargs)
-        return jsonify({"error": "Debes iniciar sesión con Discord"}), 401
+        if not user:
+            return jsonify({"error": "Debes iniciar sesión con Discord"}), 401
+        if time.time() - float(flask_session.get("guilds_checked_at", 0)) > 900:
+            try:
+                if not _refresh_session_guilds():
+                    return jsonify({"error": "Sesión OAuth expirada; vuelve a iniciar sesión"}), 401
+            except Exception:
+                flask_session.clear()
+                return jsonify({"error": "No se pudo revalidar tu sesión de Discord"}), 401
+        requested_guild = kwargs.get("guild_id")
+        if requested_guild is not None and str(requested_guild) not in {str(g["id"]) for g in flask_session.get("discord_guilds", [])}:
+            return jsonify({"error": "No tienes permisos para este servidor"}), 403
+        return f(*args, **kwargs)
     return decorated
 
 
@@ -276,8 +309,16 @@ def get_settings(guild_id):
 @require_auth
 def save_settings(guild_id):
     data = request.get_json(force=True) or {}
-    if not data:
+    if not isinstance(data, dict) or not data:
         return jsonify({"error": "Sin datos"}), 400
+    allowed_keys = {"ticket_category_id", "ticket_staff_role_id", "ticket_log_channel_id",
+                    "am_timeout_enabled", "am_ban_enabled", "am_timeout_warns", "am_ban_warns",
+                    "roles_comandos", "scan_role_ids",
+                    "ia_system_prompt", "ia_model", "ia_temperature", "ia_max_tokens", "ia_history_limit"}
+    if any(key not in allowed_keys for key in data):
+        return jsonify({"error": "Ajuste no permitido"}), 400
+    if len(data.get("ia_system_prompt", "")) > 4000:
+        return jsonify({"error": "El prompt es demasiado largo"}), 400
 
     async def _save():
         async with _pool.acquire() as conn:
@@ -307,8 +348,11 @@ def delete_setting(guild_id, key):
 @app.get("/api/warns/<int:guild_id>")
 @require_auth
 def get_warns(guild_id):
-    limit  = min(int(request.args.get("limit", 50)), 200)
-    offset = int(request.args.get("offset", 0))
+    try:
+        limit = max(1, min(int(request.args.get("limit", 50)), 200))
+        offset = max(0, int(request.args.get("offset", 0)))
+    except (TypeError, ValueError):
+        return jsonify({"error": "limit u offset inválido"}), 400
     q      = request.args.get("q", "").strip()
 
     if q:
@@ -359,8 +403,11 @@ def delete_user_warns(guild_id, user_id):
 @require_auth
 def get_tickets(guild_id):
     status = request.args.get("status", "")
-    limit  = min(int(request.args.get("limit", 50)), 200)
-    offset = int(request.args.get("offset", 0))
+    try:
+        limit = max(1, min(int(request.args.get("limit", 50)), 200))
+        offset = max(0, int(request.args.get("offset", 0)))
+    except (TypeError, ValueError):
+        return jsonify({"error": "limit u offset inválido"}), 400
 
     base = """SELECT id, channel_id, opener_id, title, details, status,
                      claimed_by, closed_by,
@@ -425,8 +472,8 @@ def add_purge_exception(guild_id):
     body     = request.get_json(force=True) or {}
     user_id  = body.get("user_id")
     razon    = body.get("razon", "Agregado desde dashboard")
-    added_by = body.get("added_by", 0)
-    if not user_id or not str(user_id).isdigit():
+    added_by = (flask_session.get("discord_user") or {}).get("id")
+    if not user_id or not str(user_id).isdigit() or not added_by or not str(added_by).isdigit():
         return jsonify({"error": "user_id inválido"}), 400
     run_async(_execute(
         """INSERT INTO purge_exceptions (guild_id, user_id, razon, added_by)
@@ -669,7 +716,7 @@ def sync_ticket_panel(guild_id, panel_id):
 def get_guild_roles(guild_id):
     """Devuelve la lista de roles del servidor consultando la API de Discord."""
     if not BOT_TOKEN:
-        return jsonify({"error": "Falta la variable BOT_TOKEN en Render"}), 500
+        return jsonify({"error": "Falta la variable BOT_TOKEN en Railway"}), 500
 
     async def _fetch_roles():
         headers = {"Authorization": f"Bot {BOT_TOKEN}"}
@@ -699,12 +746,24 @@ def get_guild_roles(guild_id):
 
 
 # ── Autoroles ─────────────────────────────────────────────────────────────────
+async def _guild_assignable_role_ids(guild_id):
+    roles = await _discord_request("GET", f"https://discord.com/api/v10/guilds/{guild_id}/roles")
+    return {str(role["id"]) for role in roles if role.get("name") != "@everyone" and not role.get("managed", False)}
+
+def _validate_role_ids(guild_id, role_ids):
+    try:
+        valid = run_async(_guild_assignable_role_ids(guild_id))
+    except RuntimeError as error:
+        return False, str(error)
+    invalid = [str(role_id) for role_id in role_ids if str(role_id) not in valid]
+    return (not invalid, "Los roles no pertenecen a este servidor o son administrados: " + ", ".join(invalid))
+
 
 @app.get("/api/autoroles/<int:guild_id>")
 @require_auth
 def get_autorole_panels(guild_id):
     rows = run_async(_fetch(
-        """SELECT id, name, title, description, color, image_url, channel_id, message_id,
+        """SELECT id, name, title, description, color, image_url, single_choice, channel_id, message_id,
                   created_at AT TIME ZONE 'UTC' AS created_at,
                   updated_at AT TIME ZONE 'UTC' AS updated_at
            FROM autorole_panels WHERE guild_id=$1 ORDER BY id""", guild_id
@@ -736,7 +795,13 @@ def create_autorole_panel(guild_id):
     title = str(body.get("title", "")).strip()[:100]
     description = str(body.get("description", "Haz clic en un botón para obtener o quitar un rol.")).strip()[:1000]
     image_url = str(body.get("image_url", "")).strip()[:1000]
-    color = int(body.get("color", 5793266))
+    single_choice = bool(body.get("single_choice", False))
+    try:
+        color = int(body.get("color", 5793266))
+    except (TypeError, ValueError):
+        return jsonify({"error": "color inválido"}), 400
+    if not 0 <= color <= 0xFFFFFF:
+        return jsonify({"error": "color fuera de rango"}), 400
     buttons = body.get("buttons", [])
 
     if not name:
@@ -754,20 +819,27 @@ def create_autorole_panel(guild_id):
         if label and role_id:
             style = btn.get("style", "secondary")
             if style not in {"primary", "secondary", "success", "danger"}: style = "secondary"
-            clean_buttons.append({
-                "role_id": int(role_id),
-                "label": label,
-                "emoji": str(btn.get("emoji", ""))[:8],
-                "style": style,
-            })
+            try:
+                clean_buttons.append({
+                    "role_id": int(role_id),
+                    "label": label,
+                    "emoji": str(btn.get("emoji", ""))[:8],
+                    "style": style,
+                })
+            except (TypeError, ValueError):
+                return jsonify({"error": "role_id inválido"}), 400
+
+    ok, role_error = _validate_role_ids(guild_id, [item["role_id"] for item in clean_buttons])
+    if not ok:
+        return jsonify({"error": role_error}), 400
 
     async def _create():
         async with _pool.acquire() as conn:
             try:
                 row = await conn.fetchrow(
-                    """INSERT INTO autorole_panels (guild_id, name, title, description, color, image_url)
-                       VALUES ($1,$2,$3,$4,$5,$6) RETURNING id""",
-                    guild_id, name, title, description, color, image_url,
+                    """INSERT INTO autorole_panels (guild_id, name, title, description, color, image_url, single_choice)
+                       VALUES ($1,$2,$3,$4,$5,$6,$7) RETURNING id""",
+                    guild_id, name, title, description, color, image_url, single_choice,
                 )
             except asyncpg.UniqueViolationError:
                 return None, "Ya existe un panel con ese nombre"
@@ -794,7 +866,13 @@ def update_autorole_panel(guild_id, panel_id):
     title = str(body.get("title", "")).strip()[:100]
     description = str(body.get("description", "")).strip()[:1000]
     image_url = str(body.get("image_url", "")).strip()[:1000]
-    color = int(body.get("color", 5793266))
+    single_choice = bool(body.get("single_choice", False))
+    try:
+        color = int(body.get("color", 5793266))
+    except (TypeError, ValueError):
+        return jsonify({"error": "color inválido"}), 400
+    if not 0 <= color <= 0xFFFFFF:
+        return jsonify({"error": "color fuera de rango"}), 400
     # Si un cliente antiguo o una petición parcial no manda botones, conservar
     # los existentes. El dashboard actual sí manda la lista completa.
     buttons_supplied = "buttons" in body
@@ -814,12 +892,20 @@ def update_autorole_panel(guild_id, panel_id):
             if label and role_id:
                 style = btn.get("style", "secondary")
                 if style not in {"primary", "secondary", "success", "danger"}: style = "secondary"
-                clean_buttons.append({
-                    "role_id": int(role_id),
-                    "label": label,
-                    "emoji": str(btn.get("emoji", ""))[:8],
-                    "style": style,
-                })
+                try:
+                    clean_buttons.append({
+                        "role_id": int(role_id),
+                        "label": label,
+                        "emoji": str(btn.get("emoji", ""))[:8],
+                        "style": style,
+                    })
+                except (TypeError, ValueError):
+                    return jsonify({"error": "role_id inválido"}), 400
+
+    if buttons_supplied:
+        ok, role_error = _validate_role_ids(guild_id, [item["role_id"] for item in clean_buttons])
+        if not ok:
+            return jsonify({"error": role_error}), 400
 
     async def _update():
         async with _pool.acquire() as conn:
@@ -827,9 +913,9 @@ def update_autorole_panel(guild_id, panel_id):
                 try:
                     result = await conn.execute(
                         """UPDATE autorole_panels SET name=$1, title=$2, description=$3,
-                           color=$4, image_url=$5, updated_at=NOW()
-                           WHERE id=$6 AND guild_id=$7""",
-                        name, title, description, color, image_url, panel_id, guild_id,
+                           color=$4, image_url=$5, single_choice=$6, updated_at=NOW()
+                           WHERE id=$7 AND guild_id=$8""",
+                        name, title, description, color, image_url, single_choice, panel_id, guild_id,
                     )
                 except asyncpg.UniqueViolationError:
                     return "Ya existe un panel con ese nombre"
@@ -878,12 +964,23 @@ def add_autorole_button(guild_id, panel_id):
     role_id = body.get("role_id")
     if not label or not role_id:
         return jsonify({"error": "label y role_id son obligatorios"}), 400
+    try:
+        role_id = int(role_id)
+    except (TypeError, ValueError):
+        return jsonify({"error": "role_id inválido"}), 400
     style = body.get("style", "secondary")
     if style not in {"primary", "secondary", "success", "danger"}: style = "secondary"
     emoji = str(body.get("emoji", ""))[:8]
 
+    ok, role_error = _validate_role_ids(guild_id, [role_id])
+    if not ok:
+        return jsonify({"error": role_error}), 400
+
     async def _add():
-        count = await _fetchval("SELECT COUNT(*) FROM autorole_buttons WHERE panel_id=$1", panel_id)
+        panel = await _fetchrow("SELECT id FROM autorole_panels WHERE id=$1 AND guild_id=$2", panel_id, guild_id)
+        if not panel:
+            return None, "Panel no encontrado"
+        count = await _fetchval("SELECT COUNT(*) FROM autorole_buttons WHERE panel_id=$1 AND guild_id=$2", panel_id, guild_id)
         if count >= 25:
             return None, "Máximo 25 botones por panel"
         row = await _fetchrow(
