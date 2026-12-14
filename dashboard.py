@@ -8,10 +8,11 @@ import asyncio
 import threading
 import io
 import json
+import re
 import secrets
 import time
 from datetime import timedelta
-from urllib.parse import urlencode
+from urllib.parse import urlencode, urlparse
 import asyncpg
 import aiohttp
 from PIL import Image, UnidentifiedImageError
@@ -313,12 +314,25 @@ def save_settings(guild_id):
         return jsonify({"error": "Sin datos"}), 400
     allowed_keys = {"ticket_category_id", "ticket_staff_role_id", "ticket_log_channel_id",
                     "am_timeout_enabled", "am_ban_enabled", "am_timeout_warns", "am_ban_warns",
-                    "roles_comandos", "scan_role_ids",
+                    "roles_comandos", "scan_role_ids", "command_prefix",
+                    "explotar_gif_url", "mute_gif_url", "warn_gif_url", "limpia_gif_url",
                     "ia_system_prompt", "ia_model", "ia_temperature", "ia_max_tokens", "ia_history_limit"}
     if any(key not in allowed_keys for key in data):
         return jsonify({"error": "Ajuste no permitido"}), 400
     if len(data.get("ia_system_prompt", "")) > 4000:
         return jsonify({"error": "El prompt es demasiado largo"}), 400
+    if "command_prefix" in data:
+        prefix = str(data["command_prefix"]).strip()
+        if not re.fullmatch(r"(?:[A-Za-z]{1,4}|[^A-Za-z0-9\s])", prefix):
+            return jsonify({"error": "El prefijo debe ser un símbolo o una palabra de 1 a 4 letras, sin espacios"}), 400
+        data["command_prefix"] = prefix
+    gif_keys = {"explotar_gif_url", "mute_gif_url", "warn_gif_url", "limpia_gif_url"}
+    for gif_key in gif_keys & set(data):
+        gif_url = str(data[gif_key]).strip()
+        parsed = urlparse(gif_url)
+        if gif_url and (parsed.scheme not in {"http", "https"} or not parsed.netloc or len(gif_url) > 1000):
+            return jsonify({"error": "El GIF debe ser una URL http:// o https:// válida de máximo 1000 caracteres"}), 400
+        data[gif_key] = gif_url
 
     async def _save():
         async with _pool.acquire() as conn:
