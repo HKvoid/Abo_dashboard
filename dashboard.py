@@ -315,7 +315,7 @@ def save_settings(guild_id):
     allowed_keys = {"ticket_category_id", "ticket_staff_role_id", "ticket_log_channel_id",
                     "am_timeout_enabled", "am_ban_enabled", "am_timeout_warns", "am_ban_warns",
                     "roles_comandos", "scan_role_ids", "command_prefix",
-                    "explotar_gif_url", "mute_gif_url", "warn_gif_url", "limpia_gif_url",
+                    "explotar_gif_url", "tocar_gif_url", "mute_gif_url", "warn_gif_url", "limpia_gif_url",
                     "ia_system_prompt", "ia_model", "ia_temperature", "ia_max_tokens", "ia_history_limit"}
     if any(key not in allowed_keys for key in data):
         return jsonify({"error": "Ajuste no permitido"}), 400
@@ -326,7 +326,7 @@ def save_settings(guild_id):
         if not re.fullmatch(r"(?:[A-Za-z]{1,4}|[^A-Za-z0-9\s])", prefix):
             return jsonify({"error": "El prefijo debe ser un símbolo o una palabra de 1 a 4 letras, sin espacios"}), 400
         data["command_prefix"] = prefix
-    gif_keys = {"explotar_gif_url", "mute_gif_url", "warn_gif_url", "limpia_gif_url"}
+    gif_keys = {"explotar_gif_url", "tocar_gif_url", "mute_gif_url", "warn_gif_url", "limpia_gif_url"}
     for gif_key in gif_keys & set(data):
         gif_url = str(data[gif_key]).strip()
         parsed = urlparse(gif_url)
