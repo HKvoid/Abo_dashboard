@@ -512,12 +512,13 @@ body{background:radial-gradient(circle at 78% 0%,rgba(22,230,245,.07),transparen
           <label for="explotar-gif-url">GIF de explotar (opcional)</label>
           <input type="url" id="explotar-gif-url" maxlength="1000" placeholder="https://media.tenor.com/.../explosion.gif" autocomplete="off">
         </div>
+        <div class="form-group"><label for="tocar-gif-url">GIF de tocar (opcional)</label><input type="url" id="tocar-gif-url" maxlength="1000" placeholder="https://.../tap.gif" autocomplete="off"></div>
         <div class="form-row">
           <div class="form-group"><label for="mute-gif-url">GIF de mute (opcional)</label><input type="url" id="mute-gif-url" maxlength="1000" placeholder="https://.../mute.gif" autocomplete="off"></div>
           <div class="form-group"><label for="warn-gif-url">GIF de warn (opcional)</label><input type="url" id="warn-gif-url" maxlength="1000" placeholder="https://.../warn.gif" autocomplete="off"></div>
         </div>
         <div class="form-group"><label for="limpia-gif-url">GIF de limpia (opcional)</label><input type="url" id="limpia-gif-url" maxlength="1000" placeholder="https://.../limpia.gif" autocomplete="off"></div>
-        <div class="hint">Acepta enlaces de página de Tenor o Giphy, o un enlace directo al archivo (.gif, .png, .jpg o .webp) de otro servicio. Déjalos vacíos para no mostrar imagen. Comandos: <code>/explotar</code>, <code>/mute</code>, <code>/warn</code> y <code>/limpia</code>, además de sus versiones por prefijo.</div>
+        <div class="hint">Acepta enlaces de página de Tenor o Giphy, o un enlace directo al archivo (.gif, .png, .jpg o .webp) de otro servicio. Déjalos vacíos para no mostrar imagen. Comandos: <code>/explotar</code>, <code>/mute</code>, <code>/warn</code> y <code>/limpia</code>, además de sus versiones por prefijo. La interacción <code>tocar @usuario</code> también usa el GIF que configures aquí.</div>
         <div class="actions-bar">
           <button class="btn btn-ghost" onclick="loadSettings()">Descartar</button>
           <button class="btn btn-primary" onclick="savePrefix()">Guardar prefijo y GIFs</button>
@@ -525,7 +526,7 @@ body{background:radial-gradient(circle at 78% 0%,rgba(22,230,245,.07),transparen
       </div>
       <div class="card">
         <div class="card-title">ℹ️ Ejemplos</div>
-        <div class="hint"><code>?ban @usuario</code> · si eliges <code>?</code><br><code>Abo ban @usuario</code> · si eliges <code>Abo</code><br>Los permisos son los mismos que para los comandos slash.</div>
+        <div class="hint"><code>?explotar @usuario</code> · si eliges <code>?</code><br><code>Abo explotar @usuario</code> · si eliges <code>Abo</code><br>Si el prefijo es una palabra, sepárala del comando con un espacio. Los permisos son los mismos que para los comandos slash.</div>
       </div>
     </div>
 
@@ -649,7 +650,7 @@ function loadSettings(){
     setVal('am-timeout-n', s.am_timeout_warns||'3'); setVal('am-ban-n', s.am_ban_warns||'5');
     setVal('ia-prompt', s.ia_system_prompt||getVal('ia-prompt')); setVal('ia-model', s.ia_model||getVal('ia-model')); { const m=document.getElementById('ia-model'); if(m && m.selectedIndex<0) m.selectedIndex=0; }
     setVal('ia-temp', s.ia_temperature||'0.9'); setVal('ia-tokens', s.ia_max_tokens||'500'); setVal('ia-history', s.ia_history_limit||'30');
-    setVal('command-prefix', s.command_prefix||'!'); setVal('explotar-gif-url', s.explotar_gif_url||''); setVal('mute-gif-url', s.mute_gif_url||''); setVal('warn-gif-url', s.warn_gif_url||''); setVal('limpia-gif-url', s.limpia_gif_url||''); updatePrefixPreview();
+    setVal('command-prefix', s.command_prefix||'!'); setVal('explotar-gif-url', s.explotar_gif_url||''); setVal('tocar-gif-url', s.tocar_gif_url||''); setVal('mute-gif-url', s.mute_gif_url||''); setVal('warn-gif-url', s.warn_gif_url||''); setVal('limpia-gif-url', s.limpia_gif_url||''); updatePrefixPreview();
     renderRoleChips('staff-chips', (s.roles_comandos||'').split(',').map(v=>v.trim()).filter(Boolean));
     renderRoleChips('scan-role-chips', (s.scan_role_ids||'').split(',').map(v=>v.trim()).filter(Boolean));
     loadConfigurableRoles();
@@ -777,13 +778,14 @@ function savePermisos(){
 
 function updatePrefixPreview(){
   const prefix=(getVal('command-prefix')||'?').trim()||'?';
+  const separator=/^[A-Za-z]{1,4}$/.test(prefix)?' ':'';
   const el=document.getElementById('prefix-preview');
-  if(el) el.innerHTML=`Prueba: <code>${esc(prefix)}explotar @usuario</code>`;
+  if(el) el.innerHTML=`Prueba: <code>${esc(prefix)}${separator}explotar @usuario</code>`;
 }
 function savePrefix(){
   const prefix=getVal('command-prefix').trim();
   if(!/^(?:[A-Za-z]{1,4}|[^A-Za-z0-9\s])$/.test(prefix)){toast('Usa un símbolo o una palabra de 1 a 4 letras, sin espacios','error');return;}
-  const gifs={explotar_gif_url:getVal('explotar-gif-url').trim(),mute_gif_url:getVal('mute-gif-url').trim(),warn_gif_url:getVal('warn-gif-url').trim(),limpia_gif_url:getVal('limpia-gif-url').trim()};
+  const gifs={explotar_gif_url:getVal('explotar-gif-url').trim(),tocar_gif_url:getVal('tocar-gif-url').trim(),mute_gif_url:getVal('mute-gif-url').trim(),warn_gif_url:getVal('warn-gif-url').trim(),limpia_gif_url:getVal('limpia-gif-url').trim()};
   if(Object.values(gifs).some(url=>url && !/^https?:\/\/[^\s]{1,990}$/i.test(url))){toast('Cada GIF debe ser una URL http:// o https:// válida','error');return;}
   apiFetch('/api/settings/'+GUILD,{method:'POST',body:JSON.stringify({command_prefix:prefix,...gifs})})
     .then(()=>toast('Prefijo guardado ✅')).catch(e=>toast(e.message||'Error al guardar','error'));
