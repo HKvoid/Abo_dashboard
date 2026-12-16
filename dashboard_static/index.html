@@ -218,10 +218,10 @@ body{background:radial-gradient(circle at 78% 0%,rgba(22,230,245,.07),transparen
         <button class="btn btn-primary hero-action" onclick="show('tickets',document.querySelector('.nav-item[onclick*=\"tickets\"]'))">＋ Configuración rápida</button>
       </div>
       <div class="stats-row overview-stats">
-        <div class="stat-card community-stat"><div class="stat-icon cyan">◉</div><div><div class="stat-label">Warns totales</div><div class="stat-value yellow" id="st-warns">…</div><div class="delta" id="dl-warns"></div></div></div>
-        <div class="stat-card community-stat"><div class="stat-icon violet">▣</div><div><div class="stat-label">Tickets abiertos</div><div class="stat-value green" id="st-tickets">…</div><div class="delta" id="dl-tickets"></div></div></div>
-        <div class="stat-card community-stat"><div class="stat-icon mint">♧</div><div><div class="stat-label">Excepciones purga</div><div class="stat-value blue" id="st-exc">…</div><div class="delta">Reglas personalizadas</div></div></div>
-        <div class="stat-card community-stat"><div class="stat-icon amber">✦</div><div><div class="stat-label">Memorias IA</div><div class="stat-value blue" id="st-mem">…</div><div class="delta">Usuarios activos</div></div></div>
+        <div class="stat-card community-stat"><div class="stat-icon cyan">✉</div><div><div class="stat-label">Mensajes / día</div><div class="stat-value blue" id="st-messages">…</div><div class="delta">Últimas 24 horas</div></div></div>
+        <div class="stat-card community-stat"><div class="stat-icon mint">♟</div><div><div class="stat-label">Miembros nuevos / día</div><div class="stat-value green" id="st-members">…</div><div class="delta">Últimas 24 horas</div></div></div>
+        <div class="stat-card community-stat"><div class="stat-icon amber">⚠</div><div><div class="stat-label">Warns emitidos</div><div class="stat-value yellow" id="st-warns">…</div><div class="delta">Histórico del servidor</div></div></div>
+        <div class="stat-card community-stat"><div class="stat-icon violet">▣</div><div><div class="stat-label">Tickets abiertos</div><div class="stat-value green" id="st-tickets">…</div><div class="delta">Pendientes de atención</div></div></div>
       </div>
       <div class="community-grid">
         <div class="card"><div class="card-title">📈 Actividad · últimos 14 días</div><div class="legend"><span><i style="background:#16e6f5"></i>Tickets</span><span><i style="background:#fee75c"></i>Warns</span></div><div id="ov-chart"><div class="spinner"></div></div></div>
@@ -234,10 +234,6 @@ body{background:radial-gradient(circle at 78% 0%,rgba(22,230,245,.07),transparen
       <div class="card">
         <div class="card-title">🎫 Tickets recientes</div>
         <div id="ov-tickets"><div class="empty"><div class="spinner"></div></div></div>
-      </div>
-      <div class="card">
-        <div class="card-title">⚠️ Warns recientes</div>
-        <div id="ov-warns"><div class="empty"><div class="spinner"></div></div></div>
       </div>
     </div>
 
@@ -361,6 +357,11 @@ body{background:radial-gradient(circle at 78% 0%,rgba(22,230,245,.07),transparen
         <div class="toggle-row" style="margin-top:14px">
           <div class="toggle-info"><strong>Solo uno</strong><span>Al elegir un rol, quita los demás roles de este panel</span></div>
           <label class="toggle"><input type="checkbox" id="ar-single-choice"><div class="toggle-track"></div><div class="toggle-thumb"></div></label>
+        </div>
+        <div class="form-group" style="margin-top:14px">
+          <label>Rol requerido para usar el panel</label>
+          <select id="ar-required-role"><option value="">— Cualquiera puede usarlo —</option></select>
+          <div class="hint">Si eliges un rol, solo los miembros que lo tengan podrán pulsar los botones y asignarse roles.</div>
         </div>
 
         <!-- Botones -->
@@ -641,10 +642,10 @@ function initDashboard(){
 // ── Stats ─────────────────────────────────────────────────────────────────────
 function loadOverview(){ loadOverviewExtra();
   apiFetch('/api/stats/'+GUILD).then(d=>{
-    document.getElementById('st-warns').textContent   = d.warns_total;
-    document.getElementById('st-tickets').textContent = d.tickets_open;
-    document.getElementById('st-exc').textContent     = d.exceptions_count;
-    document.getElementById('st-mem').textContent     = d.memory_users;
+    document.getElementById('st-messages').textContent = Number(d.messages_day||0).toLocaleString();
+    document.getElementById('st-members').textContent = Number(d.members_new_day||0).toLocaleString();
+    document.getElementById('st-warns').textContent   = Number(d.warns_total||0).toLocaleString();
+    document.getElementById('st-tickets').textContent = Number(d.tickets_open||0).toLocaleString();
     const b=d.bot||{}; const online=!!b.online; document.querySelector(".status-dot").classList.toggle("off",!online);
     document.getElementById('st-bot-online').textContent=online?'Online':'Offline';
     document.getElementById('st-bot-online').className='stat-value '+(online?'green':'red');
@@ -1089,6 +1090,7 @@ function selectAutorolePanel(){
   document.getElementById('ar-description').value = panel.description;
   document.getElementById('ar-image').value = panel.image_url || '';
   document.getElementById('ar-single-choice').checked = !!panel.single_choice;
+  document.getElementById('ar-required-role').innerHTML = '<option value="">— Cualquiera puede usarlo —</option>' + buildRoleOptions(panel.required_role_id).replace('<option value="">— Elige un rol —</option>', '');
   const hex = '#' + (panel.color||5793266).toString(16).padStart(6,'0');
   document.getElementById('ar-color-picker').value = hex;
   document.getElementById('ar-color-hex').value = hex;
@@ -1105,6 +1107,7 @@ function newAutorolePanel(notify=true){
   document.getElementById('ar-description').value = 'Haz clic en un botón para obtener o quitar un rol.';
   document.getElementById('ar-image').value = '';
   document.getElementById('ar-single-choice').checked = false;
+  document.getElementById('ar-required-role').innerHTML = '<option value="">— Cualquiera puede usarlo —</option>' + arRoles.map(r=>`<option value="${r.id}">${esc(r.name)}</option>`).join('');
   document.getElementById('ar-color-picker').value = '#5865f2';
   document.getElementById('ar-color-hex').value = '#5865f2';
   renderArButtons([]);
@@ -1135,6 +1138,7 @@ function saveAutorolePanel(){
     description: document.getElementById('ar-description').value,
     image_url: document.getElementById('ar-image').value.trim(),
     single_choice: document.getElementById('ar-single-choice').checked,
+    required_role_id: document.getElementById('ar-required-role').value || null,
     color, buttons,
   };
   const method = arEditingId ? 'PUT' : 'POST';
