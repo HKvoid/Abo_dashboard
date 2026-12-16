@@ -299,6 +299,23 @@ body{background:radial-gradient(circle at 78% 0%,rgba(22,230,245,.07),transparen
       <div class="section-heading">Autoroles</div>
       <div class="section-sub">Paneles de roles que los usuarios pueden asignarse/quitarse con un clic</div>
 
+      <div class="card">
+        <div class="card-title">🏷️ Tag Role <span class="badge">ETIQUETA DEL SERVIDOR</span></div>
+        <div class="section-sub">Entrega un rol a los miembros que muestran la etiqueta de este servidor en su perfil.</div>
+        <div class="form-row">
+          <div class="form-group">
+            <label>Rol de recompensa</label>
+            <select id="tag-role-role"><option value="">— Desactivado —</option></select>
+          </div>
+          <div class="form-group" style="display:flex;align-items:end;gap:8px">
+            <button class="btn btn-primary" type="button" onclick="saveTagRole()">Guardar Tag Role</button>
+            <button class="btn btn-ghost" type="button" onclick="disableTagRole()">Desactivar</button>
+            <button class="btn btn-ghost" type="button" onclick="requestTagRoleSync()">Sincronizar miembros</button>
+          </div>
+        </div>
+        <div class="hint">El rol de Abo debe estar por encima del rol elegido y tener <b>Gestionar roles</b>. La sincronización automática se aplica a los cambios nuevos; usa el botón para revisar los miembros actuales.</div>
+      </div>
+
       <!-- Formulario de panel -->
       <div class="card">
         <div class="card-title">🏷️ <span id="ar-form-title">Nuevo panel</span></div>
@@ -671,7 +688,7 @@ function loadSettings(){
     setVal('am-timeout-n', s.am_timeout_warns||'3'); setVal('am-ban-n', s.am_ban_warns||'5');
     setVal('ia-prompt', s.ia_system_prompt||getVal('ia-prompt')); setVal('ia-model', s.ia_model||getVal('ia-model')); { const m=document.getElementById('ia-model'); if(m && m.selectedIndex<0) m.selectedIndex=0; }
     setVal('ia-temp', s.ia_temperature||'0.9'); setVal('ia-tokens', s.ia_max_tokens||'500'); setVal('ia-history', s.ia_history_limit||'30');
-    setVal('command-prefix', s.command_prefix||'!'); setVal('explotar-gif-url', s.explotar_gif_url||''); setVal('tocar-gif-url-1', s.tocar_gif_url_1||s.tocar_gif_url||''); setVal('tocar-gif-url-2', s.tocar_gif_url_2||''); setVal('tocar-gif-url-3', s.tocar_gif_url_3||''); setVal('mute-gif-url', s.mute_gif_url||''); setVal('warn-gif-url', s.warn_gif_url||''); setVal('limpia-gif-url', s.limpia_gif_url||''); updatePrefixPreview();
+    setVal('command-prefix', s.command_prefix||'!'); setVal('explotar-gif-url', s.explotar_gif_url||''); setVal('tocar-gif-url-1', s.tocar_gif_url_1||s.tocar_gif_url||''); setVal('tocar-gif-url-2', s.tocar_gif_url_2||''); setVal('tocar-gif-url-3', s.tocar_gif_url_3||''); setVal('mute-gif-url', s.mute_gif_url||''); setVal('warn-gif-url', s.warn_gif_url||''); setVal('limpia-gif-url', s.limpia_gif_url||''); setVal('tag-role-role', s.tag_role_role_id||''); updatePrefixPreview();
     renderRoleChips('staff-chips', (s.roles_comandos||'').split(',').map(v=>v.trim()).filter(Boolean));
     renderRoleChips('scan-role-chips', (s.scan_role_ids||'').split(',').map(v=>v.trim()).filter(Boolean));
     loadConfigurableRoles();
@@ -950,7 +967,7 @@ function renderRoleChips(containerId, values){
 function loadConfigurableRoles(){
   return apiFetch('/api/roles/'+GUILD).then(d=>{
     configurableRoles=d.roles||[];
-    ['new-staff','new-scan-role'].forEach(id=>{ const el=document.getElementById(id); if(!el)return; el.innerHTML='<option value="">Selecciona un rol</option>'+configurableRoles.map(r=>`<option value="${esc(r.id)}">${esc(r.name)}</option>`).join(''); });
+    ['new-staff','new-scan-role','tag-role-role'].forEach(id=>{ const el=document.getElementById(id); if(!el)return; const previous=el.value; el.innerHTML='<option value="">'+(id==='tag-role-role'?'— Desactivado —':'Selecciona un rol')+'</option>'+configurableRoles.map(r=>`<option value="${esc(r.id)}">${esc(r.name)}</option>`).join(''); if(previous)el.value=previous; });
     document.querySelectorAll('#staff-chips .chip,#scan-role-chips .chip').forEach(c=>{ c.innerHTML=`${esc(roleLabel(c.dataset.val))}<button class="chip-remove" onclick="removeChip(this)">×</button>`; });
   }).catch(()=>{});
 }
@@ -965,6 +982,25 @@ function addRoleChip(type){
 function saveScanRoles(){
   const ids=[...document.querySelectorAll('#scan-role-chips .chip')].map(c=>c.dataset.val).join(',');
   apiFetch('/api/settings/'+GUILD,{method:'POST',body:JSON.stringify({scan_role_ids:ids})}).then(()=>toast('Roles de scan guardados ✅')).catch(()=>toast('Error al guardar','error'));
+}
+
+function saveTagRole(){
+  const roleId=getVal('tag-role-role').trim();
+  if(!roleId){ toast('Elige un rol para activar el Tag Role','error'); return; }
+  apiFetch('/api/settings/'+GUILD,{method:'POST',body:JSON.stringify({tag_role_role_id:roleId})})
+    .then(()=>toast('Tag Role guardado ✅'))
+    .catch(e=>toast(e.message||'No se pudo guardar el Tag Role','error'));
+}
+function requestTagRoleSync(){
+  if(!getVal('tag-role-role').trim()){ toast('Primero configura un rol','error'); return; }
+  apiFetch('/api/tag-role/'+GUILD+'/sync',{method:'POST'})
+    .then(()=>toast('Sincronización solicitada; Abo la ejecutará en unos segundos ✅'))
+    .catch(e=>toast(e.message||'No se pudo solicitar la sincronización','error'));
+}
+function disableTagRole(){
+  apiFetch('/api/settings/'+GUILD+'/tag_role_role_id',{method:'DELETE'})
+    .then(()=>{ setVal('tag-role-role',''); toast('Tag Role desactivado'); })
+    .catch(e=>toast(e.message||'No se pudo desactivar','error'));
 }
 
 // ── Creador del panel de tickets ──────────────────────────────────────────────
