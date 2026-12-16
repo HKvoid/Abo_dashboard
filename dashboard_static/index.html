@@ -688,7 +688,7 @@ function loadSettings(){
     setVal('am-timeout-n', s.am_timeout_warns||'3'); setVal('am-ban-n', s.am_ban_warns||'5');
     setVal('ia-prompt', s.ia_system_prompt||getVal('ia-prompt')); setVal('ia-model', s.ia_model||getVal('ia-model')); { const m=document.getElementById('ia-model'); if(m && m.selectedIndex<0) m.selectedIndex=0; }
     setVal('ia-temp', s.ia_temperature||'0.9'); setVal('ia-tokens', s.ia_max_tokens||'500'); setVal('ia-history', s.ia_history_limit||'30');
-    setVal('command-prefix', s.command_prefix||'!'); setVal('explotar-gif-url', s.explotar_gif_url||''); setVal('tocar-gif-url-1', s.tocar_gif_url_1||s.tocar_gif_url||''); setVal('tocar-gif-url-2', s.tocar_gif_url_2||''); setVal('tocar-gif-url-3', s.tocar_gif_url_3||''); setVal('mute-gif-url', s.mute_gif_url||''); setVal('warn-gif-url', s.warn_gif_url||''); setVal('limpia-gif-url', s.limpia_gif_url||''); setVal('tag-role-role', s.tag_role_role_id||''); updatePrefixPreview();
+    setVal('command-prefix', s.command_prefix||'!'); setVal('explotar-gif-url', s.explotar_gif_url||''); setVal('tocar-gif-url-1', s.tocar_gif_url_1||s.tocar_gif_url||''); setVal('tocar-gif-url-2', s.tocar_gif_url_2||''); setVal('tocar-gif-url-3', s.tocar_gif_url_3||''); setVal('mute-gif-url', s.mute_gif_url||''); setVal('warn-gif-url', s.warn_gif_url||''); setVal('limpia-gif-url', s.limpia_gif_url||''); pendingTagRoleId=s.tag_role_role_id||''; setVal('tag-role-role', pendingTagRoleId); updatePrefixPreview();
     renderRoleChips('staff-chips', (s.roles_comandos||'').split(',').map(v=>v.trim()).filter(Boolean));
     renderRoleChips('scan-role-chips', (s.scan_role_ids||'').split(',').map(v=>v.trim()).filter(Boolean));
     loadConfigurableRoles();
@@ -959,6 +959,7 @@ function deleteWarn(id){
 
 // ── Permisos chips ────────────────────────────────────────────────────────────
 let configurableRoles = [];
+let pendingTagRoleId = '';
 function roleLabel(id){ const r=configurableRoles.find(x=>String(x.id)===String(id)); return r ? `${r.name} · ${id}` : `Rol ${id}`; }
 function renderRoleChips(containerId, values){
   const el=document.getElementById(containerId); if(!el)return;
@@ -967,7 +968,8 @@ function renderRoleChips(containerId, values){
 function loadConfigurableRoles(){
   return apiFetch('/api/roles/'+GUILD).then(d=>{
     configurableRoles=d.roles||[];
-    ['new-staff','new-scan-role','tag-role-role'].forEach(id=>{ const el=document.getElementById(id); if(!el)return; const previous=el.value; el.innerHTML='<option value="">'+(id==='tag-role-role'?'— Desactivado —':'Selecciona un rol')+'</option>'+configurableRoles.map(r=>`<option value="${esc(r.id)}">${esc(r.name)}</option>`).join(''); if(previous)el.value=previous; });
+    ['new-staff','new-scan-role','tag-role-role'].forEach(id=>{ const el=document.getElementById(id); if(!el)return; const previous=id==='tag-role-role' ? (pendingTagRoleId||el.value) : el.value; el.innerHTML='<option value="">'+(id==='tag-role-role'?'— Desactivado —':'Selecciona un rol')+'</option>'+configurableRoles.map(r=>`<option value="${esc(r.id)}">${esc(r.name)}</option>`).join(''); if(previous)el.value=previous; });
+    pendingTagRoleId='';
     document.querySelectorAll('#staff-chips .chip,#scan-role-chips .chip').forEach(c=>{ c.innerHTML=`${esc(roleLabel(c.dataset.val))}<button class="chip-remove" onclick="removeChip(this)">×</button>`; });
   }).catch(()=>{});
 }
