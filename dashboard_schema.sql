@@ -11,6 +11,24 @@ ALTER TABLE memory ADD COLUMN IF NOT EXISTS guild_id BIGINT NOT NULL DEFAULT 0;
 CREATE INDEX IF NOT EXISTS idx_memory_guild_user_channel_created
     ON memory (guild_id, user_id, channel_id, created_at DESC);
 
+CREATE TABLE IF NOT EXISTS message_events (
+    id BIGSERIAL PRIMARY KEY,
+    guild_id BIGINT NOT NULL,
+    user_id BIGINT NOT NULL,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+CREATE INDEX IF NOT EXISTS idx_message_events_guild_created
+    ON message_events (guild_id, created_at);
+
+CREATE TABLE IF NOT EXISTS member_joins (
+    id BIGSERIAL PRIMARY KEY,
+    guild_id BIGINT NOT NULL,
+    user_id BIGINT NOT NULL,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+CREATE INDEX IF NOT EXISTS idx_member_joins_guild_created
+    ON member_joins (guild_id, created_at);
+
 CREATE TABLE IF NOT EXISTS warns (
     id BIGSERIAL PRIMARY KEY,
     guild_id BIGINT NOT NULL,
@@ -112,6 +130,7 @@ CREATE TABLE IF NOT EXISTS autorole_panels (
     color INTEGER NOT NULL DEFAULT 5793266,
     image_url TEXT NOT NULL DEFAULT '',
     single_choice BOOLEAN NOT NULL DEFAULT FALSE,
+    required_role_id BIGINT,
     channel_id BIGINT,
     message_id BIGINT,
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
@@ -119,6 +138,7 @@ CREATE TABLE IF NOT EXISTS autorole_panels (
     UNIQUE (guild_id, name)
 );
 ALTER TABLE autorole_panels ADD COLUMN IF NOT EXISTS single_choice BOOLEAN NOT NULL DEFAULT FALSE;
+ALTER TABLE autorole_panels ADD COLUMN IF NOT EXISTS required_role_id BIGINT;
 CREATE TABLE IF NOT EXISTS autorole_buttons (
     id BIGSERIAL PRIMARY KEY,
     panel_id BIGINT NOT NULL REFERENCES autorole_panels(id) ON DELETE CASCADE,

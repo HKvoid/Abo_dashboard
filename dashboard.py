@@ -804,7 +804,7 @@ def _validate_role_ids(guild_id, role_ids):
 @require_auth
 def get_autorole_panels(guild_id):
     rows = run_async(_fetch(
-        """SELECT id, name, title, description, color, image_url, single_choice, channel_id, message_id,
+        """SELECT id, name, title, description, color, image_url, single_choice, required_role_id, channel_id, message_id,
                   created_at AT TIME ZONE 'UTC' AS created_at,
                   updated_at AT TIME ZONE 'UTC' AS updated_at
            FROM autorole_panels WHERE guild_id=$1 ORDER BY id""", guild_id
@@ -822,7 +822,7 @@ def get_autorole_panels(guild_id):
         # Los IDs de Discord (64 bits) se mandan como texto: JavaScript los redondea
         # si van como número y entonces el <select> de roles ya no encuentra el rol.
         item["buttons"] = [{**dict(b), "role_id": str(b["role_id"])} for b in buttons]
-        for key in ("channel_id", "message_id"):
+        for key in ("channel_id", "message_id", "required_role_id"):
             if item.get(key) is not None: item[key] = str(item[key])
         result.append(item)
     return jsonify({"panels": result})
@@ -837,6 +837,15 @@ def create_autorole_panel(guild_id):
     description = str(body.get("description", "Haz clic en un botón para obtener o quitar un rol.")).strip()[:1000]
     image_url = str(body.get("image_url", "")).strip()[:1000]
     single_choice = bool(body.get("single_choice", False))
+    required_role_id = body.get("required_role_id") or None
+    if required_role_id is not None:
+        try:
+            required_role_id = int(required_role_id)
+        except (TypeError, ValueError):
+            return jsonify({"error": "El rol requerido no es válido"}), 400
+        ok, role_error = _validate_role_ids(guild_id, [required_role_id])
+        if not ok:
+            return jsonify({"error": role_error}), 400
     try:
         color = int(body.get("color", 5793266))
     except (TypeError, ValueError):
@@ -878,9 +887,9 @@ def create_autorole_panel(guild_id):
         async with _pool.acquire() as conn:
             try:
                 row = await conn.fetchrow(
-                    """INSERT INTO autorole_panels (guild_id, name, title, description, color, image_url, single_choice)
-                       VALUES ($1,$2,$3,$4,$5,$6,$7) RETURNING id""",
-                    guild_id, name, title, description, color, image_url, single_choice,
+                    """INSERT INTO autorole_panels (guild_id, name, title, description, color, image_url, single_choice, required_role_id)
+                       VALUES ($1,$2,$3,$4,$5,$6,$7,$8) RETURNING id""",
+                    guild_id, name, title, description, color, image_url, single_choice, required_role_id,
                 )
             except asyncpg.UniqueViolationError:
                 return None, "Ya existe un panel con ese nombre"
@@ -908,6 +917,15 @@ def update_autorole_panel(guild_id, panel_id):
     description = str(body.get("description", "")).strip()[:1000]
     image_url = str(body.get("image_url", "")).strip()[:1000]
     single_choice = bool(body.get("single_choice", False))
+    required_role_id = body.get("required_role_id") or None
+    if required_role_id is not None:
+        try:
+            required_role_id = int(required_role_id)
+        except (TypeError, ValueError):
+            return jsonify({"error": "El rol requerido no es válido"}), 400
+        ok, role_error = _validate_role_ids(guild_id, [required_role_id])
+        if not ok:
+            return jsonify({"error": role_error}), 400
     try:
         color = int(body.get("color", 5793266))
     except (TypeError, ValueError):
@@ -954,9 +972,9 @@ def update_autorole_panel(guild_id, panel_id):
                 try:
                     result = await conn.execute(
                         """UPDATE autorole_panels SET name=$1, title=$2, description=$3,
-                           color=$4, image_url=$5, single_choice=$6, updated_at=NOW()
-                           WHERE id=$7 AND guild_id=$8""",
-                        name, title, description, color, image_url, single_choice, panel_id, guild_id,
+                           color=$4, image_url=$5, single_choice=$6, required_role_id=$7, updated_at=NOW()
+                           WHERE id=$8 AND guild_id=$9""",
+                        name, title, description, color, image_url, single_choice, required_role_id, panel_id, guild_id,
                     )
                 except asyncpg.UniqueViolationError:
                     return "Ya existe un panel con ese nombre"
@@ -1058,6 +1076,8 @@ def get_stats(guild_id):
     activity["online"] = bool(activity.get("live"))
     activity.pop("live", None)
     return jsonify({
+        "messages_day": run_async(_fetchval("SELECT COUNT(*) FROM message_events WHERE guild_id=$1 AND created_at >= NOW() - INTERVAL '24 hours'", guild_id)),
+        "members_new_day": run_async(_fetchval("SELECT COUNT(*) FROM member_joins WHERE guild_id=$1 AND created_at >= NOW() - INTERVAL '24 hours'", guild_id)),
         "warns_total": run_async(_fetchval("SELECT COUNT(*) FROM warns WHERE guild_id=$1", guild_id)),
         "tickets_open": run_async(_fetchval("SELECT COUNT(*) FROM tickets WHERE guild_id=$1 AND status='open'", guild_id)),
         "exceptions_count": run_async(_fetchval("SELECT COUNT(*) FROM purge_exceptions WHERE guild_id=$1", guild_id)),
