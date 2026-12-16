@@ -193,6 +193,7 @@ body{background:radial-gradient(circle at 78% 0%,rgba(22,230,245,.07),transparen
     <button class="nav-item" onclick="show('autoroles',this)"><span>🏷️</span> Autoroles</button>
     <button class="nav-item" onclick="show('moderation',this)"><span>🛡️</span> Moderación</button>
     <button class="nav-item" onclick="show('warns',this)"><span>⚠️</span> Warns</button>
+    <button class="nav-item" onclick="show('questions',this)"><span>❓</span> Preguntas</button>
     <button class="nav-item" onclick="show('ia',this)"><span>🤖</span> IA</button>
     <div class="nav-label">Sistema</div>
     <button class="nav-item" onclick="show('permisos',this)"><span>🔐</span> Permisos</button>
@@ -459,6 +460,59 @@ body{background:radial-gradient(circle at 78% 0%,rgba(22,230,245,.07),transparen
       </div>
     </div>
 
+    <!-- ═══ PREGUNTAS ═══ -->
+    <div class="panel" id="panel-questions">
+      <div class="section-heading">Preguntas</div>
+      <div class="section-sub">Abo publica preguntas generadas por IA, recibe respuestas anónimas y comparte las 10 mejores.</div>
+      <div class="card">
+        <div class="card-title">❓ Programación de preguntas <span class="badge">HORARIO UTC</span></div>
+        <div class="toggle-row">
+          <div class="toggle-info"><strong>Activar preguntas automáticas</strong><span>El bot generará y publicará preguntas según esta configuración</span></div>
+          <label class="toggle"><input type="checkbox" id="pq-enabled"><div class="toggle-track"></div><div class="toggle-thumb"></div></label>
+        </div>
+        <div class="form-group" style="margin-top:16px">
+          <label>Canal donde se publicarán</label>
+          <input type="text" id="pq-channel" placeholder="ID del canal de Discord">
+          <div class="hint">El canal debe ser de texto y pertenecer a este servidor.</div>
+        </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label>Hora de la pregunta (UTC)</label>
+            <input type="number" id="pq-question-hour" min="0" max="23" step="1" placeholder="12">
+          </div>
+          <div class="form-group">
+            <label>Hora de resultados (UTC)</label>
+            <input type="number" id="pq-results-hour" min="0" max="23" step="1" placeholder="20">
+          </div>
+        </div>
+        <div class="form-group">
+          <label>Frecuencia</label>
+          <div style="display:flex;gap:10px;align-items:center">
+            <select id="pq-frequency" style="max-width:170px">
+              <option value="1">Diario</option>
+              <option value="2">Cada 2 días</option>
+              <option value="3">Cada 3 días</option>
+              <option value="7">Cada 7 días</option>
+              <option value="14">Cada 14 días</option>
+              <option value="30">Cada 30 días</option>
+              <option value="custom">Personalizado</option>
+            </select>
+            <input type="number" id="pq-frequency-custom" min="1" max="365" step="1" placeholder="Días" style="max-width:120px;display:none">
+          </div>
+          <div class="hint">La pregunta permanecerá abierta hasta la hora de resultados configurada.</div>
+        </div>
+        <div class="hint">Las horas se interpretan en UTC. Las respuestas se guardan asociadas al usuario solo para evitar duplicados; nunca se muestran nombres en los resultados.</div>
+        <div class="actions-bar">
+          <button class="btn btn-ghost" type="button" onclick="loadQuestionSettings()">Descartar</button>
+          <button class="btn btn-primary" type="button" onclick="saveQuestionSettings()">Guardar preguntas</button>
+        </div>
+      </div>
+      <div class="card">
+        <div class="card-title">Cómo funciona</div>
+        <div class="hint" style="font-size:13px;line-height:1.7;color:var(--text)">A la hora configurada, Abo genera una pregunta sobre un tema variado y la publica como embed. Los miembros pulsan <b>Responder anónimamente</b> y escriben su respuesta en un formulario privado. A la hora de resultados, la IA evalúa creatividad, relevancia, originalidad y respeto, y Abo publica las 10 mejores respuestas sin revelar quién las escribió.</div>
+      </div>
+    </div>
+
     <!-- ═══ IA ═══ -->
     <div class="panel" id="panel-ia">
       <div class="section-heading">IA / Personalidad</div>
@@ -550,13 +604,20 @@ body{background:radial-gradient(circle at 78% 0%,rgba(22,230,245,.07),transparen
       </div>
       <div class="card">
         <div class="card-title">👆 Interacciones custom</div>
-        <div class="hint" style="margin-bottom:14px">Cada interacción puede tener hasta 3 GIFs. Para <code>tocar</code>, Abo alterna en orden entre los GIFs configurados cada vez que se usa el comando. Los campos vacíos se omiten.</div>
-        <label>GIFs de tocar · opcionales (máximo 3)</label>
+        <div class="hint" style="margin-bottom:14px">La interacción <code>tocar</code> puede tener hasta 6 GIFs. Abo alterna en orden entre los GIFs configurados cada vez que se usa el comando. Los campos vacíos se omiten.</div>
+        <label>GIFs de tocar · opcionales (máximo 6)</label>
         <div class="form-row">
           <div class="form-group"><input type="url" id="tocar-gif-url-1" maxlength="1000" placeholder="GIF 1 · https://..." autocomplete="off" aria-label="Primer GIF de tocar"></div>
           <div class="form-group"><input type="url" id="tocar-gif-url-2" maxlength="1000" placeholder="GIF 2 · https://..." autocomplete="off" aria-label="Segundo GIF de tocar"></div>
         </div>
-        <div class="form-group"><input type="url" id="tocar-gif-url-3" maxlength="1000" placeholder="GIF 3 · https://..." autocomplete="off" aria-label="Tercer GIF de tocar"></div>
+        <div class="form-row">
+          <div class="form-group"><input type="url" id="tocar-gif-url-3" maxlength="1000" placeholder="GIF 3 · https://..." autocomplete="off" aria-label="Tercer GIF de tocar"></div>
+          <div class="form-group"><input type="url" id="tocar-gif-url-4" maxlength="1000" placeholder="GIF 4 · https://..." autocomplete="off" aria-label="Cuarto GIF de tocar"></div>
+        </div>
+        <div class="form-row">
+          <div class="form-group"><input type="url" id="tocar-gif-url-5" maxlength="1000" placeholder="GIF 5 · https://..." autocomplete="off" aria-label="Quinto GIF de tocar"></div>
+          <div class="form-group"><input type="url" id="tocar-gif-url-6" maxlength="1000" placeholder="GIF 6 · https://..." autocomplete="off" aria-label="Sexto GIF de tocar"></div>
+        </div>
         <div class="hint">Uso: <code>Abo tocar @usuario</code>. El embed muestra a quien ejecuta el comando y a quien recibe el toque.</div>
         <div class="actions-bar">
           <button class="btn btn-ghost" onclick="loadSettings()">Descartar</button>
@@ -586,7 +647,7 @@ body{background:radial-gradient(circle at 78% 0%,rgba(22,230,245,.07),transparen
 <script>
 // ── State ────────────────────────────────────────────────────────────────────
 let API = '', GUILD = '';
-const TITLES = {overview:'Resumen',tickets:'Tickets',autoroles:'Autoroles',moderation:'Moderación',warns:'Warns',ia:'IA',permisos:'Permisos',prefix:'Personalizar'};
+const TITLES = {overview:'Resumen',tickets:'Tickets',autoroles:'Autoroles',moderation:'Moderación',warns:'Warns',questions:'Preguntas',ia:'IA',permisos:'Permisos',prefix:'Personalizar'};
 let warnOffset = 0, warnTotal = 0;
 const WARN_LIMIT = 20;
 let ticketRows = [];
@@ -629,6 +690,7 @@ function show(panel, btn){
   if(panel==='autoroles')  loadAutoroles();
   if(panel==='moderation') loadExceptions();
   if(panel==='warns')      loadWarns();
+  if(panel==='questions')  loadQuestionSettings();
 }
 
 // ── Init ─────────────────────────────────────────────────────────────────────
@@ -689,12 +751,42 @@ function loadSettings(){
     setVal('am-timeout-n', s.am_timeout_warns||'3'); setVal('am-ban-n', s.am_ban_warns||'5');
     setVal('ia-prompt', s.ia_system_prompt||getVal('ia-prompt')); setVal('ia-model', s.ia_model||getVal('ia-model')); { const m=document.getElementById('ia-model'); if(m && m.selectedIndex<0) m.selectedIndex=0; }
     setVal('ia-temp', s.ia_temperature||'0.9'); setVal('ia-tokens', s.ia_max_tokens||'500'); setVal('ia-history', s.ia_history_limit||'30');
-    setVal('command-prefix', s.command_prefix||'!'); setVal('explotar-gif-url', s.explotar_gif_url||''); setVal('tocar-gif-url-1', s.tocar_gif_url_1||s.tocar_gif_url||''); setVal('tocar-gif-url-2', s.tocar_gif_url_2||''); setVal('tocar-gif-url-3', s.tocar_gif_url_3||''); setVal('mute-gif-url', s.mute_gif_url||''); setVal('warn-gif-url', s.warn_gif_url||''); setVal('limpia-gif-url', s.limpia_gif_url||''); pendingTagRoleId=s.tag_role_role_id||''; setVal('tag-role-role', pendingTagRoleId); updatePrefixPreview();
+    setVal('command-prefix', s.command_prefix||'!'); setVal('explotar-gif-url', s.explotar_gif_url||''); setVal('tocar-gif-url-1', s.tocar_gif_url_1||s.tocar_gif_url||''); setVal('tocar-gif-url-2', s.tocar_gif_url_2||''); setVal('tocar-gif-url-3', s.tocar_gif_url_3||''); setVal('tocar-gif-url-4', s.tocar_gif_url_4||''); setVal('tocar-gif-url-5', s.tocar_gif_url_5||''); setVal('tocar-gif-url-6', s.tocar_gif_url_6||''); setVal('mute-gif-url', s.mute_gif_url||''); setVal('warn-gif-url', s.warn_gif_url||''); setVal('limpia-gif-url', s.limpia_gif_url||''); pendingTagRoleId=s.tag_role_role_id||''; setVal('tag-role-role', pendingTagRoleId); updatePrefixPreview();
     renderRoleChips('staff-chips', (s.roles_comandos||'').split(',').map(v=>v.trim()).filter(Boolean));
     renderRoleChips('scan-role-chips', (s.scan_role_ids||'').split(',').map(v=>v.trim()).filter(Boolean));
     loadConfigurableRoles();
   }).catch(()=>toast('No se pudieron cargar los ajustes','error'));
 }
+
+function loadQuestionSettings(){
+  apiFetch('/api/questions/'+GUILD).then(s=>{
+    setCheck('pq-enabled', !!s.enabled);
+    setVal('pq-channel', s.channel_id||'');
+    setVal('pq-question-hour', s.question_hour ?? 12);
+    setVal('pq-results-hour', s.results_hour ?? 20);
+    const frequency=String(s.frequency_days||1);
+    const select=document.getElementById('pq-frequency');
+    const known=[...select.options].some(o=>o.value===frequency && o.value!=='custom');
+    select.value=known?frequency:'custom';
+    setVal('pq-frequency-custom', known?'':frequency);
+    document.getElementById('pq-frequency-custom').style.display=known?'none':'block';
+  }).catch(()=>toast('No se pudo cargar la configuración de Preguntas','error'));
+}
+function saveQuestionSettings(){
+  const select=getVal('pq-frequency');
+  const frequency=select==='custom'?getVal('pq-frequency-custom'):select;
+  const hour=Number(getVal('pq-question-hour')), resultHour=Number(getVal('pq-results-hour')), days=Number(frequency);
+  if(!/^\d{17,20}$/.test(getVal('pq-channel').trim())){toast('Escribe un ID de canal válido','error');return;}
+  if(!Number.isInteger(hour)||hour<0||hour>23||!Number.isInteger(resultHour)||resultHour<0||resultHour>23){toast('Las horas deben estar entre 00 y 23','error');return;}
+  if(!Number.isInteger(days)||days<1||days>365){toast('La frecuencia debe estar entre 1 y 365 días','error');return;}
+  apiFetch('/api/questions/'+GUILD,{method:'POST',body:JSON.stringify({
+    enabled:getCheck('pq-enabled'), channel_id:getVal('pq-channel').trim(), question_hour:hour,
+    results_hour:resultHour, frequency_days:days,
+  })}).then(()=>toast('Configuración de Preguntas guardada ✅')).catch(e=>toast(e.message||'No se pudo guardar','error'));
+}
+document.getElementById('pq-frequency')?.addEventListener('change', function(){
+  document.getElementById('pq-frequency-custom').style.display=this.value==='custom'?'block':'none';
+});
 
 function saveTicketConfig(){
   const data = {
@@ -834,9 +926,9 @@ function saveModerationCustom(){
     .then(()=>toast('Moderación custom guardada ✅')).catch(e=>toast(e.message||'Error al guardar','error'));
 }
 function saveInteractionCustom(){
-  const urls=[1,2,3].map(i=>getVal('tocar-gif-url-'+i).trim());
+  const urls=[1,2,3,4,5,6].map(i=>getVal('tocar-gif-url-'+i).trim());
   if(urls.some(url=>url && !/^https?:\/\/[^\s]{1,990}$/i.test(url))){toast('Cada GIF debe ser una URL http:// o https:// válida','error');return;}
-  const data={tocar_gif_url_1:urls[0],tocar_gif_url_2:urls[1],tocar_gif_url_3:urls[2],tocar_gif_url:''};
+  const data={tocar_gif_url_1:urls[0],tocar_gif_url_2:urls[1],tocar_gif_url_3:urls[2],tocar_gif_url_4:urls[3],tocar_gif_url_5:urls[4],tocar_gif_url_6:urls[5],tocar_gif_url:''};
   apiFetch('/api/settings/'+GUILD,{method:'POST',body:JSON.stringify(data)})
     .then(()=>toast('Interacciones custom guardadas ✅')).catch(e=>toast(e.message||'Error al guardar','error'));
 }
