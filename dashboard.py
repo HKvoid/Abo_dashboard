@@ -314,7 +314,7 @@ def save_settings(guild_id):
         return jsonify({"error": "Sin datos"}), 400
     allowed_keys = {"ticket_category_id", "ticket_staff_role_id", "ticket_log_channel_id",
                     "am_timeout_enabled", "am_ban_enabled", "am_timeout_warns", "am_ban_warns",
-                    "roles_comandos", "scan_role_ids", "command_prefix",
+                    "roles_comandos", "scan_role_ids", "tag_role_role_id", "command_prefix",
                     "explotar_gif_url", "tocar_gif_url", "tocar_gif_url_1", "tocar_gif_url_2", "tocar_gif_url_3",
                     "mute_gif_url", "warn_gif_url", "limpia_gif_url",
                     "ia_system_prompt", "ia_model", "ia_temperature", "ia_max_tokens", "ia_history_limit"}
@@ -327,6 +327,17 @@ def save_settings(guild_id):
         if not re.fullmatch(r"(?:[A-Za-z]{1,4}|[^A-Za-z0-9\s])", prefix):
             return jsonify({"error": "El prefijo debe ser un símbolo o una palabra de 1 a 4 letras, sin espacios"}), 400
         data["command_prefix"] = prefix
+    if "tag_role_role_id" in data:
+        role_id = str(data["tag_role_role_id"]).strip()
+        if not role_id.isdigit():
+            return jsonify({"error": "El rol del Tag Role no es válido"}), 400
+        try:
+            valid_roles = run_async(_guild_assignable_role_ids(guild_id))
+        except RuntimeError as error:
+            return jsonify({"error": str(error)}), 502
+        if role_id not in valid_roles:
+            return jsonify({"error": "Ese rol no pertenece al servidor o es administrado"}), 400
+        data["tag_role_role_id"] = role_id
     gif_keys = {"explotar_gif_url", "tocar_gif_url", "mute_gif_url", "warn_gif_url", "limpia_gif_url"}
     gif_keys |= {f"tocar_gif_url_{index}" for index in range(1, 4)}
     for gif_key in gif_keys & set(data):
@@ -347,6 +358,20 @@ def save_settings(guild_id):
             )
     run_async(_save())
     return jsonify({"ok": True})
+
+
+@app.post("/api/tag-role/<int:guild_id>/sync")
+@require_auth
+def request_tag_role_sync(guild_id):
+    """Pide al bot una sincronización única sin exponer otro token al navegador."""
+    run_async(_execute(
+        """INSERT INTO guild_settings (guild_id, setting_key, setting_value)
+           VALUES ($1, 'tag_role_sync_requested', '1')
+           ON CONFLICT (guild_id, setting_key) DO UPDATE
+           SET setting_value='1', updated_at=NOW()""",
+        guild_id,
+    ))
+    return jsonify({"ok": True, "message": "Sincronización solicitada al bot"})
 
 
 @app.delete("/api/settings/<int:guild_id>/<key>")

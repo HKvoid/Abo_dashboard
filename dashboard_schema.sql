@@ -46,6 +46,8 @@ CREATE TABLE IF NOT EXISTS guild_settings (
     PRIMARY KEY (guild_id, setting_key)
 );
 
+-- Tag Role usa guild_settings con la clave tag_role_role_id.
+
 CREATE TABLE IF NOT EXISTS bot_status (
     id SMALLINT PRIMARY KEY DEFAULT 1 CHECK (id = 1),
     version TEXT NOT NULL DEFAULT '2.0',
