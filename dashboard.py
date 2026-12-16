@@ -316,6 +316,7 @@ def save_settings(guild_id):
                     "am_timeout_enabled", "am_ban_enabled", "am_timeout_warns", "am_ban_warns",
                     "roles_comandos", "scan_role_ids", "tag_role_role_id", "command_prefix",
                     "explotar_gif_url", "tocar_gif_url", "tocar_gif_url_1", "tocar_gif_url_2", "tocar_gif_url_3",
+                    "tocar_gif_url_4", "tocar_gif_url_5", "tocar_gif_url_6",
                     "mute_gif_url", "warn_gif_url", "limpia_gif_url",
                     "ia_system_prompt", "ia_model", "ia_temperature", "ia_max_tokens", "ia_history_limit"}
     if any(key not in allowed_keys for key in data):
@@ -339,7 +340,7 @@ def save_settings(guild_id):
             return jsonify({"error": "Ese rol no pertenece al servidor o es administrado"}), 400
         data["tag_role_role_id"] = role_id
     gif_keys = {"explotar_gif_url", "tocar_gif_url", "mute_gif_url", "warn_gif_url", "limpia_gif_url"}
-    gif_keys |= {f"tocar_gif_url_{index}" for index in range(1, 4)}
+    gif_keys |= {f"tocar_gif_url_{index}" for index in range(1, 7)}
     for gif_key in gif_keys & set(data):
         gif_url = str(data[gif_key]).strip()
         parsed = urlparse(gif_url)
@@ -1064,6 +1065,68 @@ def delete_autorole_button(guild_id, button_id):
     if result.endswith("0"):
         return jsonify({"error": "Botón no encontrado"}), 404
     return jsonify({"ok": True})
+
+# ── Preguntas programadas ─────────────────────────────────────────────────────
+@app.get("/api/questions/<int:guild_id>")
+@require_auth
+def get_question_settings(guild_id):
+    row = run_async(_fetchrow(
+        """SELECT guild_id, channel_id, question_hour, results_hour, frequency_days,
+                  enabled, last_question_at, updated_at
+           FROM question_settings WHERE guild_id=$1""", guild_id
+    ))
+    if not row:
+        return jsonify({
+            "guild_id": str(guild_id), "channel_id": "", "question_hour": 12,
+            "results_hour": 20, "frequency_days": 1, "enabled": False,
+        })
+    item = dict(row)
+    for key in ("guild_id", "channel_id"):
+        if item.get(key) is not None: item[key] = str(item[key])
+    for key in ("last_question_at", "updated_at"):
+        if item.get(key): item[key] = item[key].isoformat()
+    return jsonify(item)
+
+
+@app.post("/api/questions/<int:guild_id>")
+@require_auth
+def save_question_settings(guild_id):
+    body = request.get_json(force=True) or {}
+    channel_id = str(body.get("channel_id", "")).strip()
+    if not channel_id.isdigit():
+        return jsonify({"error": "Escribe un ID de canal válido"}), 400
+    try:
+        question_hour = int(body.get("question_hour", 12))
+        results_hour = int(body.get("results_hour", 20))
+        frequency_days = int(body.get("frequency_days", 1))
+    except (TypeError, ValueError):
+        return jsonify({"error": "La hora y la frecuencia deben ser números válidos"}), 400
+    if not 0 <= question_hour <= 23 or not 0 <= results_hour <= 23:
+        return jsonify({"error": "Las horas deben estar entre 00 y 23"}), 400
+    if not 1 <= frequency_days <= 365:
+        return jsonify({"error": "La frecuencia debe estar entre 1 y 365 días"}), 400
+    if not BOT_TOKEN:
+        return jsonify({"error": "Falta BOT_TOKEN en el dashboard"}), 500
+    try:
+        channel = run_async(_discord_request("GET", f"https://discord.com/api/v10/channels/{channel_id}"))
+    except RuntimeError as error:
+        return jsonify({"error": str(error)}), 502
+    if str(channel.get("guild_id")) != str(guild_id):
+        return jsonify({"error": "El canal no pertenece a este servidor"}), 400
+    if channel.get("type") not in {0, 5, 10, 11, 12}:  # texto, anuncios e hilos
+        return jsonify({"error": "Elige un canal de texto o anuncios"}), 400
+    enabled = bool(body.get("enabled", False))
+    run_async(_execute(
+        """INSERT INTO question_settings
+           (guild_id, channel_id, question_hour, results_hour, frequency_days, enabled, updated_at)
+           VALUES ($1,$2,$3,$4,$5,$6,NOW())
+           ON CONFLICT (guild_id) DO UPDATE SET channel_id=EXCLUDED.channel_id,
+             question_hour=EXCLUDED.question_hour, results_hour=EXCLUDED.results_hour,
+             frequency_days=EXCLUDED.frequency_days, enabled=EXCLUDED.enabled, updated_at=NOW()""",
+        guild_id, int(channel_id), question_hour, results_hour, frequency_days, enabled,
+    ))
+    return jsonify({"ok": True})
+
 
 # ── Stats ─────────────────────────────────────────────────────────────────────
 @app.get("/api/stats/<int:guild_id>")

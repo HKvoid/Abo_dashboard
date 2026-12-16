@@ -64,6 +64,43 @@ CREATE TABLE IF NOT EXISTS guild_settings (
     PRIMARY KEY (guild_id, setting_key)
 );
 
+CREATE TABLE IF NOT EXISTS question_settings (
+    guild_id BIGINT PRIMARY KEY,
+    channel_id BIGINT,
+    question_hour SMALLINT NOT NULL DEFAULT 12 CHECK (question_hour BETWEEN 0 AND 23),
+    results_hour SMALLINT NOT NULL DEFAULT 20 CHECK (results_hour BETWEEN 0 AND 23),
+    frequency_days INTEGER NOT NULL DEFAULT 1 CHECK (frequency_days BETWEEN 1 AND 365),
+    enabled BOOLEAN NOT NULL DEFAULT FALSE,
+    last_question_at TIMESTAMPTZ,
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE TABLE IF NOT EXISTS questions (
+    id BIGSERIAL PRIMARY KEY,
+    guild_id BIGINT NOT NULL,
+    channel_id BIGINT NOT NULL,
+    prompt TEXT NOT NULL,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    results_at TIMESTAMPTZ NOT NULL,
+    status TEXT NOT NULL DEFAULT 'open' CHECK (status IN ('open', 'published')),
+    question_message_id BIGINT,
+    results_message_id BIGINT
+);
+CREATE INDEX IF NOT EXISTS idx_questions_guild_status_results
+    ON questions (guild_id, status, results_at);
+
+CREATE TABLE IF NOT EXISTS question_answers (
+    id BIGSERIAL PRIMARY KEY,
+    question_id BIGINT NOT NULL REFERENCES questions(id) ON DELETE CASCADE,
+    guild_id BIGINT NOT NULL,
+    user_id BIGINT NOT NULL,
+    answer TEXT NOT NULL,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    UNIQUE (question_id, user_id)
+);
+CREATE INDEX IF NOT EXISTS idx_question_answers_question
+    ON question_answers (question_id, created_at);
+
 -- Tag Role usa guild_settings con la clave tag_role_role_id.
 
 CREATE TABLE IF NOT EXISTS bot_status (
