@@ -1207,7 +1207,7 @@ def get_moty(guild_id):
             if result.get(key):
                 result[key] = result[key].isoformat()
     events = run_async(_fetch(
-        """SELECT e.id, e.nomination_start, e.nomination_end, e.voting_start, e.voting_end, e.status,
+        """SELECT e.id, e.nomination_start, e.nomination_end, e.voting_start, e.voting_end, e.status, e.cancelled,
                   c.id AS candidate_id, c.nominee_id, c.nomination_count, c.rank, c.category,
                   COALESCE(v.vote_count, 0)::int AS vote_count
            FROM moty_events e
@@ -1219,7 +1219,7 @@ def get_moty(guild_id):
     for row in events:
         event_id = str(row["id"])
         event = grouped.setdefault(event_id, {
-            "id": event_id, "status": row["status"],
+            "id": event_id, "status": "cancelled" if row["cancelled"] else row["status"],
             "nomination_start": row["nomination_start"].isoformat(),
             "nomination_end": row["nomination_end"].isoformat(),
             "voting_start": row["voting_start"].isoformat(),
@@ -1230,8 +1230,24 @@ def get_moty(guild_id):
                 "candidate_id": str(row["candidate_id"]), "nominee_id": str(row["nominee_id"]),
                 "rank": row["rank"], "nomination_count": row["nomination_count"],
                 "category": row["category"] or "mejor_miembro",
+                "user_name": None, "avatar": None,
                 "vote_count": row["vote_count"],
             })
+    # Resolver los IDs de Discord a nombres para que el staff no tenga que
+    # interpretar identificadores numéricos en la tabla.
+    nominee_ids = {candidate["nominee_id"] for event in grouped.values() for candidate in event["candidates"]}
+    users = run_async(_fetch_users(list(nominee_ids))) if nominee_ids else {}
+    for event in grouped.values():
+        for candidate in event["candidates"]:
+            user = users.get(str(candidate["nominee_id"])) or users.get(candidate["nominee_id"]) or {}
+            candidate["user_name"] = user.get("name") or candidate["nominee_id"]
+            candidate["avatar"] = user.get("avatar")
+        if event["status"] == "finished":
+            for category in {candidate["category"] for candidate in event["candidates"]}:
+                rows = [c for c in event["candidates"] if c["category"] == category]
+                highest = max((c["vote_count"] for c in rows), default=0)
+                for candidate in rows:
+                    candidate["winner"] = highest > 0 and candidate["vote_count"] == highest
     result["events"] = list(grouped.values())
     return jsonify(result)
 
@@ -1258,25 +1274,69 @@ def save_moty(guild_id):
     if str(channel.get("guild_id")) != str(guild_id) or channel.get("type") not in {0, 5, 10, 11, 12}:
         return jsonify({"error": "Elige un canal de texto de este servidor"}), 400
 
-    # El ciclo comienza al guardar la configuración; no se requieren fechas manuales.
-    start_time = datetime.now(timezone.utc)
-    nomination_end = start_time + timedelta(hours=duration_hours)
-    voting_start = nomination_end + timedelta(hours=24)
-    voting_end = voting_start + timedelta(hours=72)
+    # Guardar solo prepara la configuración. El botón INICIAR MOTY crea el ciclo.
     run_async(_execute(
         """INSERT INTO moty_settings
            (guild_id, channel_id, enabled, nomination_start, nomination_end, voting_start, voting_end,
             nomination_duration_hours, updated_at)
-           VALUES ($1,$2,$3,$4,$5,$6,$7,$8,NOW())
-           ON CONFLICT (guild_id) DO UPDATE SET channel_id=EXCLUDED.channel_id, enabled=EXCLUDED.enabled,
-             nomination_start=EXCLUDED.nomination_start, nomination_end=EXCLUDED.nomination_end,
-             voting_start=EXCLUDED.voting_start, voting_end=EXCLUDED.voting_end,
+           VALUES ($1,$2,FALSE,NULL,NULL,NULL,NULL,$3,NOW())
+           ON CONFLICT (guild_id) DO UPDATE SET channel_id=EXCLUDED.channel_id,
+             enabled=moty_settings.enabled, nomination_start=moty_settings.nomination_start,
+             nomination_end=moty_settings.nomination_end, voting_start=moty_settings.voting_start,
+             voting_end=moty_settings.voting_end,
              nomination_duration_hours=EXCLUDED.nomination_duration_hours, updated_at=NOW()""",
-        guild_id, int(channel_id), bool(body.get("enabled", False)),
-        start_time, nomination_end, voting_start, voting_end, duration_hours,
+        guild_id, int(channel_id), duration_hours,
     ))
-    return jsonify({"ok": True, "nomination_duration_hours": duration_hours,
-                    "gap_hours": 24, "voting_duration_hours": 72})
+    return jsonify({"ok": True, "started": False, "nomination_duration_hours": duration_hours,
+                    "message": "Configuración guardada. Pulsa INICIAR MOTY para comenzar."})
+
+
+@app.post("/api/moty/<int:guild_id>/start")
+@require_auth
+def start_moty(guild_id):
+    """Inicia un ciclo nuevo usando la configuración previamente guardada."""
+    settings = run_async(_fetchrow(
+        "SELECT channel_id, nomination_duration_hours, enabled FROM moty_settings WHERE guild_id=$1",
+        guild_id,
+    ))
+    if not settings or not settings["channel_id"]:
+        return jsonify({"error": "Guarda primero la configuración y selecciona un canal"}), 400
+    if settings["enabled"]:
+        return jsonify({"error": "El MOTY ya está iniciado"}), 409
+    start_time = datetime.now(timezone.utc)
+    duration_hours = int(settings["nomination_duration_hours"] or 72)
+    nomination_end = start_time + timedelta(hours=duration_hours)
+    voting_start = nomination_end + timedelta(hours=24)
+    voting_end = voting_start + timedelta(hours=72)
+    run_async(_execute(
+        """UPDATE moty_settings SET enabled=TRUE, nomination_start=$2, nomination_end=$3,
+           voting_start=$4, voting_end=$5, updated_at=NOW() WHERE guild_id=$1""",
+        guild_id, start_time, nomination_end, voting_start, voting_end,
+    ))
+    return jsonify({"ok": True, "started": True, "message": "MOTY iniciado. Las nominaciones ya están abiertas."})
+
+
+@app.post("/api/moty/<int:guild_id>/stop")
+@require_auth
+def stop_moty(guild_id):
+    """Cancela el ciclo activo sin borrar nominaciones, candidatos ni votos."""
+    settings = run_async(_fetchrow(
+        "SELECT enabled FROM moty_settings WHERE guild_id=$1", guild_id
+    ))
+    if not settings or not settings["enabled"]:
+        return jsonify({"error": "No hay un MOTY activo que detener"}), 409
+    run_async(_execute(
+        """UPDATE moty_events SET status='finished', cancelled=TRUE
+           WHERE guild_id=$1 AND is_test=FALSE AND status IN ('nominations','between','voting')""",
+        guild_id,
+    ))
+    run_async(_execute(
+        """UPDATE moty_settings SET enabled=FALSE, nomination_start=NULL, nomination_end=NULL,
+           voting_start=NULL, voting_end=NULL, updated_at=NOW() WHERE guild_id=$1""",
+        guild_id,
+    ))
+    return jsonify({"ok": True, "stopped": True,
+                    "message": "MOTY detenido. Se conservaron sus datos y resultados."})
 
 
 @app.post("/api/moty/<int:guild_id>/test")
