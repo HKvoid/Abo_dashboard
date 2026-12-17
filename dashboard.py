@@ -11,7 +11,7 @@ import json
 import re
 import secrets
 import time
-from datetime import timedelta
+from datetime import datetime, timedelta, timezone
 from urllib.parse import urlencode, urlparse
 import asyncpg
 import aiohttp
@@ -1174,6 +1174,107 @@ def test_questions(guild_id):
         guild_id,
     ))
     return jsonify({"ok": True, "message": "Prueba solicitada; se publicará en menos de un minuto"})
+
+
+def _moty_datetime(value):
+    if not value:
+        return None
+    parsed = datetime.fromisoformat(str(value).replace("Z", "+00:00"))
+    if parsed.tzinfo is None:
+        parsed = parsed.replace(tzinfo=timezone.utc)
+    return parsed.astimezone(timezone.utc)
+
+
+@app.get("/api/moty/<int:guild_id>")
+@require_auth
+def get_moty(guild_id):
+    settings = run_async(_fetchrow(
+        """SELECT guild_id, channel_id, enabled, nomination_start, nomination_end,
+                  voting_start, voting_end, updated_at
+           FROM moty_settings WHERE guild_id=$1""", guild_id
+    ))
+    result = {
+        "guild_id": str(guild_id), "channel_id": "", "enabled": False,
+        "nomination_start": "", "nomination_end": "", "voting_start": "", "voting_end": "",
+        "events": [],
+    }
+    if settings:
+        result.update(dict(settings))
+        for key in ("guild_id", "channel_id"):
+            if result.get(key) is not None:
+                result[key] = str(result[key])
+        for key in ("nomination_start", "nomination_end", "voting_start", "voting_end", "updated_at"):
+            if result.get(key):
+                result[key] = result[key].isoformat()
+    events = run_async(_fetch(
+        """SELECT e.id, e.nomination_start, e.nomination_end, e.voting_start, e.voting_end, e.status,
+                  c.id AS candidate_id, c.nominee_id, c.nomination_count, c.rank, c.category,
+                  COALESCE(v.vote_count, 0)::int AS vote_count
+           FROM moty_events e
+           LEFT JOIN moty_candidates c ON c.event_id=e.id
+           LEFT JOIN (SELECT candidate_id, COUNT(*) AS vote_count FROM moty_votes GROUP BY candidate_id) v ON v.candidate_id=c.id
+           WHERE e.guild_id=$1 ORDER BY e.created_at DESC, c.category ASC, c.rank ASC LIMIT 200""", guild_id
+    ))
+    grouped = {}
+    for row in events:
+        event_id = str(row["id"])
+        event = grouped.setdefault(event_id, {
+            "id": event_id, "status": row["status"],
+            "nomination_start": row["nomination_start"].isoformat(),
+            "nomination_end": row["nomination_end"].isoformat(),
+            "voting_start": row["voting_start"].isoformat(),
+            "voting_end": row["voting_end"].isoformat(), "candidates": [],
+        })
+        if row["candidate_id"] is not None:
+            event["candidates"].append({
+                "candidate_id": str(row["candidate_id"]), "nominee_id": str(row["nominee_id"]),
+                "rank": row["rank"], "nomination_count": row["nomination_count"],
+                "category": row["category"] or "mejor_miembro",
+                "vote_count": row["vote_count"],
+            })
+    result["events"] = list(grouped.values())
+    return jsonify(result)
+
+
+@app.post("/api/moty/<int:guild_id>")
+@require_auth
+def save_moty(guild_id):
+    body = request.get_json(force=True) or {}
+    channel_id = str(body.get("channel_id", "")).strip()
+    if not channel_id.isdigit():
+        return jsonify({"error": "Selecciona un canal válido"}), 400
+    try:
+        nomination_start = _moty_datetime(body.get("nomination_start"))
+        nomination_end = _moty_datetime(body.get("nomination_end"))
+        voting_start = _moty_datetime(body.get("voting_start"))
+        voting_end = _moty_datetime(body.get("voting_end"))
+    except (TypeError, ValueError):
+        return jsonify({"error": "Usa fechas válidas en UTC"}), 400
+    if not all((nomination_start, nomination_end, voting_start, voting_end)):
+        return jsonify({"error": "Completa todas las fechas de MOTY"}), 400
+    if not nomination_start < nomination_end < voting_start < voting_end:
+        return jsonify({"error": "El orden debe ser: inicio y fin de nominaciones, inicio y fin de votación"}), 400
+    if (nomination_end - nomination_start).total_seconds() < 3600:
+        return jsonify({"error": "Las nominaciones deben durar al menos una hora"}), 400
+    if not BOT_TOKEN:
+        return jsonify({"error": "Falta BOT_TOKEN en el dashboard"}), 500
+    try:
+        channel = run_async(_discord_request("GET", f"https://discord.com/api/v10/channels/{channel_id}"))
+    except RuntimeError as error:
+        return jsonify({"error": str(error)}), 502
+    if str(channel.get("guild_id")) != str(guild_id) or channel.get("type") not in {0, 5, 10, 11, 12}:
+        return jsonify({"error": "Elige un canal de texto de este servidor"}), 400
+    run_async(_execute(
+        """INSERT INTO moty_settings
+           (guild_id, channel_id, enabled, nomination_start, nomination_end, voting_start, voting_end, updated_at)
+           VALUES ($1,$2,$3,$4,$5,$6,$7,$8,NOW())
+           ON CONFLICT (guild_id) DO UPDATE SET channel_id=EXCLUDED.channel_id, enabled=EXCLUDED.enabled,
+             nomination_start=EXCLUDED.nomination_start, nomination_end=EXCLUDED.nomination_end,
+             voting_start=EXCLUDED.voting_start, voting_end=EXCLUDED.voting_end, updated_at=NOW()""",
+        guild_id, int(channel_id), bool(body.get("enabled", False)),
+        nomination_start, nomination_end, voting_start, voting_end,
+    ))
+    return jsonify({"ok": True})
 
 
 # ── Stats ─────────────────────────────────────────────────────────────────────

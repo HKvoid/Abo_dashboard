@@ -109,6 +109,83 @@ CREATE TABLE IF NOT EXISTS question_answers (
 CREATE INDEX IF NOT EXISTS idx_question_answers_question
     ON question_answers (question_id, created_at);
 
+CREATE TABLE IF NOT EXISTS moty_settings (
+    guild_id BIGINT PRIMARY KEY,
+    channel_id BIGINT,
+    enabled BOOLEAN NOT NULL DEFAULT FALSE,
+    nomination_start TIMESTAMPTZ,
+    nomination_end TIMESTAMPTZ,
+    voting_start TIMESTAMPTZ,
+    voting_end TIMESTAMPTZ,
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE TABLE IF NOT EXISTS moty_events (
+    id BIGSERIAL PRIMARY KEY,
+    guild_id BIGINT NOT NULL,
+    channel_id BIGINT NOT NULL,
+    nomination_start TIMESTAMPTZ NOT NULL,
+    nomination_end TIMESTAMPTZ NOT NULL,
+    voting_start TIMESTAMPTZ NOT NULL,
+    voting_end TIMESTAMPTZ NOT NULL,
+    status TEXT NOT NULL DEFAULT 'nominations' CHECK (status IN ('nominations','between','voting','finished')),
+    nomination_message_id BIGINT,
+    luck_message_id BIGINT,
+    voting_message_id BIGINT,
+    nomination_messages TEXT NOT NULL DEFAULT '',
+    voting_messages TEXT NOT NULL DEFAULT '',
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    UNIQUE (guild_id, nomination_start)
+);
+ALTER TABLE moty_events ADD COLUMN IF NOT EXISTS nomination_messages TEXT NOT NULL DEFAULT '';
+ALTER TABLE moty_events ADD COLUMN IF NOT EXISTS voting_messages TEXT NOT NULL DEFAULT '';
+CREATE INDEX IF NOT EXISTS idx_moty_events_guild_status ON moty_events (guild_id, status, nomination_end, voting_start, voting_end);
+
+CREATE TABLE IF NOT EXISTS moty_nominations (
+    id BIGSERIAL PRIMARY KEY,
+    event_id BIGINT NOT NULL REFERENCES moty_events(id) ON DELETE CASCADE,
+    guild_id BIGINT NOT NULL,
+    nominator_id BIGINT NOT NULL,
+    nominee_id BIGINT NOT NULL,
+    category TEXT NOT NULL DEFAULT 'mejor_miembro',
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+-- MOTY por categorías: una nominación por persona y categoría.
+ALTER TABLE moty_nominations ADD COLUMN IF NOT EXISTS category TEXT NOT NULL DEFAULT 'mejor_miembro';
+ALTER TABLE moty_nominations DROP CONSTRAINT IF EXISTS moty_nominations_event_id_nominator_id_key;
+CREATE UNIQUE INDEX IF NOT EXISTS uq_moty_nominations_event_cat_nominator ON moty_nominations (event_id, category, nominator_id);
+CREATE INDEX IF NOT EXISTS idx_moty_nominations_event_nominee ON moty_nominations (event_id, category, nominee_id);
+
+CREATE TABLE IF NOT EXISTS moty_candidates (
+    id BIGSERIAL PRIMARY KEY,
+    event_id BIGINT NOT NULL REFERENCES moty_events(id) ON DELETE CASCADE,
+    nominee_id BIGINT NOT NULL,
+    nomination_count INTEGER NOT NULL DEFAULT 0,
+    rank SMALLINT NOT NULL,
+    category TEXT NOT NULL DEFAULT 'mejor_miembro'
+);
+-- MOTY por categorías: top 3 por categoría.
+ALTER TABLE moty_candidates ADD COLUMN IF NOT EXISTS category TEXT NOT NULL DEFAULT 'mejor_miembro';
+ALTER TABLE moty_candidates DROP CONSTRAINT IF EXISTS moty_candidates_event_id_nominee_id_key;
+ALTER TABLE moty_candidates DROP CONSTRAINT IF EXISTS moty_candidates_event_id_rank_key;
+CREATE UNIQUE INDEX IF NOT EXISTS uq_moty_candidates_event_cat_nominee ON moty_candidates (event_id, category, nominee_id);
+CREATE UNIQUE INDEX IF NOT EXISTS uq_moty_candidates_event_cat_rank ON moty_candidates (event_id, category, rank);
+
+CREATE TABLE IF NOT EXISTS moty_votes (
+    id BIGSERIAL PRIMARY KEY,
+    event_id BIGINT NOT NULL REFERENCES moty_events(id) ON DELETE CASCADE,
+    guild_id BIGINT NOT NULL,
+    voter_id BIGINT NOT NULL,
+    candidate_id BIGINT NOT NULL REFERENCES moty_candidates(id) ON DELETE CASCADE,
+    category TEXT NOT NULL DEFAULT 'mejor_miembro',
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+-- MOTY por categorías: un voto por persona y categoría.
+ALTER TABLE moty_votes ADD COLUMN IF NOT EXISTS category TEXT NOT NULL DEFAULT 'mejor_miembro';
+ALTER TABLE moty_votes DROP CONSTRAINT IF EXISTS moty_votes_event_id_voter_id_key;
+CREATE UNIQUE INDEX IF NOT EXISTS uq_moty_votes_event_cat_voter ON moty_votes (event_id, category, voter_id);
+CREATE INDEX IF NOT EXISTS idx_moty_votes_candidate ON moty_votes (event_id, candidate_id);
+
 -- Tag Role usa guild_settings con la clave tag_role_role_id.
 
 CREATE TABLE IF NOT EXISTS bot_status (
