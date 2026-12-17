@@ -194,6 +194,7 @@ body{background:radial-gradient(circle at 78% 0%,rgba(22,230,245,.07),transparen
     <button class="nav-item" onclick="show('moderation',this)"><span>🛡️</span> Moderación</button>
     <button class="nav-item" onclick="show('warns',this)"><span>⚠️</span> Warns</button>
     <button class="nav-item" onclick="show('questions',this)"><span>❓</span> Preguntas</button>
+    <button class="nav-item" onclick="show('moty',this)"><span>🏆</span> MOTY</button>
     <button class="nav-item" onclick="show('ia',this)"><span>🤖</span> IA</button>
     <div class="nav-label">Sistema</div>
     <button class="nav-item" onclick="show('permisos',this)"><span>🔐</span> Permisos</button>
@@ -523,6 +524,39 @@ body{background:radial-gradient(circle at 78% 0%,rgba(22,230,245,.07),transparen
       </div>
     </div>
 
+    <!-- ═══ MOTY ═══ -->
+    <div class="panel" id="panel-moty">
+      <div class="section-heading">MOTY</div>
+      <div class="section-sub">Member Of The Year: nominaciones anónimas por categorías, top 3 en cada una y votación final.</div>
+      <div class="card">
+        <div class="card-title">🏆 Configuración de MOTY <span class="badge">HORARIO UTC</span></div>
+        <div class="toggle-row">
+          <div class="toggle-info"><strong>Activar MOTY</strong><span>Abo publicará las nominaciones y la votación automáticamente</span></div>
+          <label class="toggle"><input type="checkbox" id="moty-enabled"><div class="toggle-track"></div><div class="toggle-thumb"></div></label>
+        </div>
+        <div class="form-group" style="margin-top:16px"><label>Canal de MOTY</label><select id="moty-channel"><option value="">Cargando canales…</option></select><div class="hint">Las nominaciones y votaciones se publicarán en este canal.</div></div>
+        <div class="form-row">
+          <div class="form-group"><label>Inicio de nominaciones (UTC)</label><input type="datetime-local" id="moty-nomination-start"></div>
+          <div class="form-group"><label>Fin de nominaciones (UTC)</label><input type="datetime-local" id="moty-nomination-end"></div>
+        </div>
+        <div class="form-row">
+          <div class="form-group"><label>Inicio de votaciones (UTC)</label><input type="datetime-local" id="moty-voting-start"></div>
+          <div class="form-group"><label>Fin de votaciones (UTC)</label><input type="datetime-local" id="moty-voting-end"></div>
+        </div>
+        <div class="hint">La duración de nominaciones se define con las fechas de inicio y fin. Abo abrirá una votación por cada categoría (Más amigable, Más gracioso y MEJOR MIEMBRO DEL SERVIDOR) con las 3 personas más nominadas en cada una.</div>
+        <div class="actions-bar"><button class="btn btn-ghost" type="button" onclick="loadMoty()">Descartar</button><button class="btn btn-primary" type="button" onclick="saveMoty()">Guardar MOTY</button></div>
+      </div>
+      <div class="card">
+        <div class="card-title">📊 Resultados y estadísticas</div>
+        <div class="hint">Los IDs corresponden a los usuarios exactos de Discord. Solo el staff autorizado puede ver esta tabla desde el dashboard.</div>
+        <div id="moty-results"><div class="empty"><div class="spinner"></div></div></div>
+      </div>
+      <div class="card">
+        <div class="card-title">Cómo funciona</div>
+        <div class="hint" style="font-size:13px;line-height:1.7;color:var(--text)">Durante las nominaciones, cada persona pulsa <b>Nominar</b> y selecciona un miembro real mediante el selector privado de Discord. Al terminar, Abo publica un mensaje de buena suerte generado por IA. Hay tres categorías: <b>Más amigable</b>, <b>Más gracioso</b> y <b>MEJOR MIEMBRO DEL SERVIDOR</b>. Se publica un mensaje de nominación por categoría y cada persona puede nominar una vez en cada una. Después Abo abre una votación por categoría con el top 3 de nominados; cada usuario puede votar una sola vez por categoría, de forma anónima.</div>
+      </div>
+    </div>
+
     <!-- ═══ IA ═══ -->
     <div class="panel" id="panel-ia">
       <div class="section-heading">IA / Personalidad</div>
@@ -657,7 +691,7 @@ body{background:radial-gradient(circle at 78% 0%,rgba(22,230,245,.07),transparen
 <script>
 // ── State ────────────────────────────────────────────────────────────────────
 let API = '', GUILD = '';
-const TITLES = {overview:'Resumen',tickets:'Tickets',autoroles:'Autoroles',moderation:'Moderación',warns:'Warns',questions:'Preguntas',ia:'IA',permisos:'Permisos',prefix:'Personalizar'};
+const TITLES = {overview:'Resumen',tickets:'Tickets',autoroles:'Autoroles',moderation:'Moderación',warns:'Warns',questions:'Preguntas',moty:'MOTY',ia:'IA',permisos:'Permisos',prefix:'Personalizar'};
 let warnOffset = 0, warnTotal = 0;
 const WARN_LIMIT = 20;
 let ticketRows = [];
@@ -701,6 +735,7 @@ function show(panel, btn){
   if(panel==='moderation') loadExceptions();
   if(panel==='warns')      loadWarns();
   if(panel==='questions')  loadQuestionSettings();
+  if(panel==='moty')       loadMoty();
 }
 
 // ── Init ─────────────────────────────────────────────────────────────────────
@@ -785,12 +820,11 @@ function loadQuestionSettings(){
 }
 function loadQuestionChannels(){
   return apiFetch('/api/channels/'+GUILD).then(data=>{
-    const select=document.getElementById('pq-channel');
     const channels=data.channels||[];
-    select.innerHTML='<option value="">— Selecciona un canal —</option>' + channels.map(c=>`<option value="${esc(c.id)}">${c.category?esc(c.category)+' · ':''}#${esc(c.name)}</option>`).join('');
-    if(!channels.length) select.innerHTML='<option value="">No hay canales de texto disponibles</option>';
+    const options='<option value="">— Selecciona un canal —</option>' + channels.map(c=>`<option value="${esc(c.id)}">${c.category?esc(c.category)+' · ':''}#${esc(c.name)}</option>`).join('');
+    ['pq-channel','moty-channel'].forEach(id=>{const select=document.getElementById(id);if(select){select.innerHTML=options;if(!channels.length)select.innerHTML='<option value="">No hay canales de texto disponibles</option>';}});
   }).catch(()=>{
-    document.getElementById('pq-channel').innerHTML='<option value="">No se pudieron cargar los canales</option>';
+    ['pq-channel','moty-channel'].forEach(id=>{const select=document.getElementById(id);if(select)select.innerHTML='<option value="">No se pudieron cargar los canales</option>';});
     throw new Error('No se pudieron cargar los canales');
   });
 }
@@ -814,6 +848,40 @@ function testQuestions(){
   apiFetch('/api/questions/'+GUILD+'/test',{method:'POST'})
     .then(d=>toast(d.message||'Prueba solicitada ✅'))
     .catch(e=>toast(e.message||'No se pudo solicitar la prueba','error'));
+}
+
+function motyInputDate(value){
+  if(!value)return '';
+  const d=new Date(value); if(Number.isNaN(d.getTime()))return '';
+  const pad=n=>String(n).padStart(2,'0');
+  return `${d.getUTCFullYear()}-${pad(d.getUTCMonth()+1)}-${pad(d.getUTCDate())}T${pad(d.getUTCHours())}:${pad(d.getUTCMinutes())}`;
+}
+function motyDateValue(id){
+  const value=getVal(id).trim(); return value ? value+':00Z' : '';
+}
+function loadMoty(){
+  Promise.all([apiFetch('/api/moty/'+GUILD),loadQuestionChannels()]).then(([d])=>{
+    setCheck('moty-enabled',!!d.enabled); setVal('moty-channel',d.channel_id||'');
+    setVal('moty-nomination-start',motyInputDate(d.nomination_start)); setVal('moty-nomination-end',motyInputDate(d.nomination_end));
+    setVal('moty-voting-start',motyInputDate(d.voting_start)); setVal('moty-voting-end',motyInputDate(d.voting_end));
+    renderMotyResults(d.events||[]);
+  }).catch(e=>toast(e.message||'No se pudo cargar MOTY','error'));
+}
+function saveMoty(){
+  const data={enabled:getCheck('moty-enabled'),channel_id:getVal('moty-channel').trim(),
+    nomination_start:motyDateValue('moty-nomination-start'),nomination_end:motyDateValue('moty-nomination-end'),
+    voting_start:motyDateValue('moty-voting-start'),voting_end:motyDateValue('moty-voting-end')};
+  if(!/^\d{17,20}$/.test(data.channel_id)){toast('Selecciona un canal válido','error');return;}
+  if(Object.values(data).slice(2).some(v=>!v)){toast('Completa todas las fechas de MOTY','error');return;}
+  apiFetch('/api/moty/'+GUILD,{method:'POST',body:JSON.stringify(data)}).then(()=>{toast('MOTY guardado ✅');loadMoty();}).catch(e=>toast(e.message||'No se pudo guardar MOTY','error'));
+}
+const MOTY_CATEGORIES=[['amigable','Más amigable'],['gracioso','Más gracioso'],['mejor_miembro','MEJOR MIEMBRO DEL SERVIDOR']];
+function renderMotyResults(events){
+  const el=document.getElementById('moty-results');
+  if(!events.length){el.innerHTML='<div class="empty">Todavía no hay eventos MOTY configurados</div>';return;}
+  const status={nominations:'Nominaciones',between:'Preparando votación',voting:'Votación activa',finished:'Finalizado'};
+  const cats=MOTY_CATEGORIES.map(([key,name])=>({key,name,rows:(ev.candidates||[]).filter(c=>(c.category||'mejor_miembro')===key).sort((a,b)=>a.rank-b.rank)}));
+  el.innerHTML=events.map(ev=>`<div style="margin:14px 0 22px"><div style="display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:8px"><strong>MOTY #${esc(ev.id)}</strong><span class="tag tag-${ev.status==='finished'?'closed':'open'}">${status[ev.status]||esc(ev.status)}</span></div>${cats.map(cat=>`<div style="margin:12px 0"><div style="margin-bottom:6px"><strong>${esc(cat.name)}</strong> <span class="badge">TOP 3</span></div>${cat.rows.length?`<div style="overflow-x:auto"><table><thead><tr><th>Posición</th><th>Usuario exacto</th><th>Nominaciones</th><th>Votos finales</th></tr></thead><tbody>${cat.rows.map(c=>`<tr><td>#${c.rank}</td><td><code>${esc(c.nominee_id)}</code></td><td>${c.nomination_count}</td><td><b>${c.vote_count}</b></td></tr>`).join('')}</tbody></table></div>`:'<div class="empty">Aún no hay finalistas o nominaciones en esta categoría</div>'}</div>`).join('')}</div>`).join('');
 }
 document.getElementById('pq-frequency')?.addEventListener('change', function(){
   document.getElementById('pq-frequency-custom').style.display=this.value==='custom'?'block':'none';
