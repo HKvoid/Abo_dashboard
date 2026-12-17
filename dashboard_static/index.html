@@ -220,7 +220,7 @@ body{background:radial-gradient(circle at 78% 0%,rgba(22,230,245,.07),transparen
         <button class="btn btn-primary hero-action" onclick="show('tickets',document.querySelector('.nav-item[onclick*=\"tickets\"]'))">＋ Configuración rápida</button>
       </div>
       <div class="stats-row overview-stats">
-        <div class="stat-card community-stat"><div class="stat-icon cyan">✉</div><div><div class="stat-label">Mensajes / día</div><div class="stat-value blue" id="st-messages">…</div><div class="delta">Últimas 24 horas</div></div></div>
+        <div class="stat-card community-stat" id="messages-stat-card" role="button" tabindex="0" onclick="openMessagesDetails()" onkeydown="if(event.key==='Enter'||event.key===' ')openMessagesDetails()" style="cursor:pointer"><div class="stat-icon cyan">✉</div><div><div class="stat-label">Mensajes / día</div><div class="stat-value blue" id="st-messages">…</div><div class="delta">Últimas 24 horas · Ver detalle ›</div></div></div>
         <div class="stat-card community-stat"><div class="stat-icon mint">♟</div><div><div class="stat-label">Miembros nuevos / día</div><div class="stat-value green" id="st-members">…</div><div class="delta">Últimas 24 horas</div></div></div>
         <div class="stat-card community-stat"><div class="stat-icon amber">⚠</div><div><div class="stat-label">Warns emitidos</div><div class="stat-value yellow" id="st-warns">…</div><div class="delta">Histórico del servidor</div></div></div>
         <div class="stat-card community-stat"><div class="stat-icon violet">▣</div><div><div class="stat-label">Tickets abiertos</div><div class="stat-value green" id="st-tickets">…</div><div class="delta">Pendientes de atención</div></div></div>
@@ -688,6 +688,15 @@ body{background:radial-gradient(circle at 78% 0%,rgba(22,230,245,.07),transparen
   </div>
 </div>
 
+<div class="modal-backdrop" id="messages-modal" onclick="if(event.target===this)closeMessagesDetails()">
+  <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="messages-modal-title" style="width:min(760px,100%)">
+    <div class="modal-head"><div><div class="card-title" id="messages-modal-title" style="margin:0">Mensajes de las últimas 24 horas</div><div class="hint" id="messages-modal-subtitle">Cargando…</div></div><button class="btn btn-ghost btn-sm" type="button" onclick="closeMessagesDetails()">Cerrar</button></div>
+    <div id="messages-hour-chart"><div class="spinner"></div></div>
+    <div class="card-title" style="margin-top:18px;margin-bottom:8px">Miembros con más mensajes</div>
+    <div id="messages-users"><div class="empty"><div class="spinner"></div></div></div>
+  </div>
+</div>
+
 <div id="toast"><span class="ti">✓</span><span id="toast-msg"></span></div>
 
 <script>
@@ -749,6 +758,27 @@ function initDashboard(){
 }
 
 // ── Stats ─────────────────────────────────────────────────────────────────────
+function drawMessagesHourChart(hours){
+  if(!hours.length)return '<div class="empty">No hay mensajes registrados</div>';
+  const W=700,H=190,pl=34,pb=30,pt=12,max=Math.max(1,...hours.map(x=>x.count)),bw=(W-pl)/hours.length;
+  let g='';
+  for(let k=0;k<=3;k++){const y=pt+(H-pt-pb)*(1-k/3);g+=`<line x1="${pl}" x2="${W}" y1="${y}" y2="${y}" stroke="#16222c"/><text x="2" y="${y+3}" fill="#8e9297" font-size="10">${Math.round(max*k/3)}</text>`;}
+  hours.forEach((d,i)=>{const x=pl+i*bw+2,hh=(H-pt-pb)*d.count/max;g+=`<rect x="${x}" y="${H-pb-hh}" width="${Math.max(4,bw-4)}" height="${hh}" rx="3" fill="#16e6f5"><title>${d.hour}: ${d.count} mensajes</title></rect>`;if(i%3===0)g+=`<text x="${x}" y="${H-8}" fill="#8e9297" font-size="10">${esc(d.hour)}</text>`;});
+  return `<svg class="chart" viewBox="0 0 ${W} ${H}" width="100%" style="display:block" aria-label="Mensajes por hora">${g}</svg>`;
+}
+function openMessagesDetails(){
+  const modal=document.getElementById('messages-modal'); modal.classList.add('open');
+  document.getElementById('messages-hour-chart').innerHTML='<div class="spinner"></div>';
+  document.getElementById('messages-users').innerHTML='<div class="empty"><div class="spinner"></div></div>';
+  apiFetch('/api/stats/'+GUILD+'/messages').then(d=>{
+    document.getElementById('messages-modal-subtitle').textContent=`Total: ${Number(d.total||0).toLocaleString()} mensajes · periodo de las últimas 24 horas`;
+    document.getElementById('messages-hour-chart').innerHTML=drawMessagesHourChart(d.hours||[]);
+    const users=d.users||[];
+    if(!users.length){document.getElementById('messages-users').innerHTML='<div class="empty">No hay mensajes registrados en este periodo</div>';return;}
+    document.getElementById('messages-users').innerHTML=`<div style="overflow-x:auto"><table><thead><tr><th>#</th><th>Miembro</th><th>Mensajes</th><th>Porcentaje</th></tr></thead><tbody>${users.map((u,i)=>`<tr><td>${i+1}</td><td>${u.avatar?`<img src="${esc(u.avatar)}" alt="" style="width:24px;height:24px;border-radius:50%;vertical-align:middle;margin-right:7px">`:''}<strong>${esc(u.name||u.user_id)}</strong><br><code>${esc(u.user_id)}</code></td><td><b>${Number(u.count||0).toLocaleString()}</b></td><td style="min-width:150px"><div style="display:flex;align-items:center;gap:8px"><div style="height:8px;flex:1;background:var(--border);border-radius:5px;overflow:hidden"><div style="height:100%;width:${Math.min(100,Number(u.percent||0))}%;background:var(--blurple);border-radius:5px"></div></div><span>${Number(u.percent||0).toFixed(1)}%</span></div></td></tr>`).join('')}</tbody></table></div>`;
+  }).catch(e=>{document.getElementById('messages-hour-chart').innerHTML='<div class="empty">No se pudo cargar el detalle</div>';document.getElementById('messages-users').innerHTML=`<div class="empty">${esc(e.message||'Error desconocido')}</div>`;});
+}
+function closeMessagesDetails(){document.getElementById('messages-modal').classList.remove('open');}
 function loadOverview(){ loadOverviewExtra();
   apiFetch('/api/stats/'+GUILD).then(d=>{
     document.getElementById('st-messages').textContent = Number(d.messages_day||0).toLocaleString();
