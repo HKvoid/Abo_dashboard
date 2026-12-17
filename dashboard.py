@@ -1370,6 +1370,47 @@ def test_moty(guild_id):
 
 
 # ── Stats ─────────────────────────────────────────────────────────────────────
+@app.get("/api/stats/<int:guild_id>/messages")
+@require_auth
+def get_message_details(guild_id):
+    """Detalle de las últimas 24 horas de mensajes del servidor."""
+    rows = run_async(_fetch(
+        """SELECT user_id::text AS user_id, COUNT(*)::int AS count
+           FROM message_events
+           WHERE guild_id=$1 AND created_at >= NOW() - INTERVAL '24 hours'
+           GROUP BY user_id ORDER BY count DESC, user_id LIMIT 25""", guild_id
+    ))
+    hours = run_async(_fetch(
+        """WITH buckets AS (
+             SELECT generate_series(
+               date_trunc('hour', NOW() - INTERVAL '23 hours'),
+               date_trunc('hour', NOW()), INTERVAL '1 hour'
+             ) AS bucket
+           )
+           SELECT to_char(b.bucket, 'HH24:00') AS hour,
+                  COALESCE(COUNT(m.id), 0)::int AS count
+           FROM buckets b
+           LEFT JOIN message_events m
+             ON m.guild_id=$1 AND m.created_at >= b.bucket AND m.created_at < b.bucket + INTERVAL '1 hour'
+           GROUP BY b.bucket ORDER BY b.bucket""", guild_id
+    ))
+    total = sum(row["count"] for row in rows)
+    users = run_async(_fetch_users([str(row["user_id"]) for row in rows])) if rows else {}
+    result_users = []
+    for row in rows:
+        user_id = str(row["user_id"])
+        user = users.get(user_id, {})
+        result_users.append({
+            "user_id": user_id,
+            "name": user.get("name") or user_id,
+            "avatar": user.get("avatar"),
+            "count": row["count"],
+            "percent": round((row["count"] * 100 / total), 1) if total else 0,
+        })
+    return jsonify({"total": total, "users": result_users,
+                    "hours": [{"hour": row["hour"], "count": row["count"]} for row in hours]})
+
+
 @app.get("/api/stats/<int:guild_id>")
 @require_auth
 def get_stats(guild_id):
