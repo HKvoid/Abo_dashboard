@@ -110,6 +110,8 @@ tr:last-child td{border-bottom:none}
 .ticket-preview{background:#2b2d31;border:1px solid #3f4147;border-radius:10px;padding:18px;margin:12px 0}
 .ticket-preview-title{font-size:15px;font-weight:700;margin-bottom:6px}.ticket-preview-desc{white-space:pre-wrap;color:#dbdee1;margin-bottom:14px}
 .ticket-preview-buttons{display:flex;gap:8px;flex-wrap:wrap}.ticket-preview-button{background:#4e5058;color:#f2f3f5;border:0;border-radius:5px;padding:8px 12px;font:600 12px Inter,sans-serif}.ticket-preview-button.style-success{background:#248046}.ticket-preview-button.style-danger{background:#da373c}.ticket-preview-button.style-primary{background:#5865f2}
+.discord-embed-preview{display:flex;overflow:hidden;padding:0;background:#313338;border:1px solid #1e1f22;border-radius:8px;box-shadow:0 1px 2px rgba(0,0,0,.25)}
+.discord-embed-accent{width:5px;flex:0 0 5px;background:var(--blurple)}.discord-embed-content{padding:14px 16px;min-width:0;flex:1}.discord-preview-author{font-size:11px;color:#b5bac1;margin-bottom:9px}.discord-preview-author b{color:#f2f3f5}.discord-preview-meta{display:flex;gap:6px;flex-wrap:wrap;margin-top:12px}.discord-preview-meta span{font-size:11px;color:#b5bac1;background:#1e1f22;border-radius:4px;padding:4px 7px}.discord-preview-footer{font-size:11px;color:#949ba4;margin-top:13px}.discord-embed-content img{display:block;max-width:100%;max-height:190px;border-radius:6px;margin:12px 0;object-fit:cover}
 .ticket-button-row{display:grid;grid-template-columns:100px 1fr 36px;gap:8px;align-items:center;margin-bottom:8px}.ticket-button-row input{min-width:0}
 .ticket-stats{grid-template-columns:repeat(4,1fr)}.ticket-row{cursor:pointer}.ticket-row:hover td{background:rgba(22,230,245,.08)}
 .modal-backdrop{position:fixed;inset:0;background:rgba(0,0,0,.68);display:none;align-items:center;justify-content:center;padding:20px;z-index:50}.modal-backdrop.open{display:flex}
@@ -220,7 +222,7 @@ body{background:radial-gradient(circle at 78% 0%,rgba(22,230,245,.07),transparen
         <button class="btn btn-primary hero-action" onclick="show('tickets',document.querySelector('.nav-item[onclick*=\"tickets\"]'))">＋ Configuración rápida</button>
       </div>
       <div class="stats-row overview-stats">
-        <div class="stat-card community-stat" id="messages-stat-card" role="button" tabindex="0" onclick="openMessagesDetails()" onkeydown="if(event.key==='Enter'||event.key===' ')openMessagesDetails()" style="cursor:pointer"><div class="stat-icon cyan">✉</div><div><div class="stat-label">Mensajes / día</div><div class="stat-value blue" id="st-messages">…</div><div class="delta">Últimas 24 horas · Ver detalle ›</div></div></div>
+        <div class="stat-card community-stat" id="messages-stat-card" role="button" tabindex="0" onclick="openMessagesDetails()" onkeydown="if(event.key==='Enter'||event.key===' ')openMessagesDetails()" style="cursor:pointer"><div class="stat-icon cyan">✉</div><div><div class="stat-label">Mensajes / día</div><div class="stat-value blue" id="st-messages">…</div><div class="delta">Hoy desde las 00:00 (México) · Ver detalle ›</div></div></div>
         <div class="stat-card community-stat"><div class="stat-icon mint">♟</div><div><div class="stat-label">Miembros nuevos / día</div><div class="stat-value green" id="st-members">…</div><div class="delta">Últimas 24 horas</div></div></div>
         <div class="stat-card community-stat"><div class="stat-icon amber">⚠</div><div><div class="stat-label">Warns emitidos</div><div class="stat-value yellow" id="st-warns">…</div><div class="delta">Histórico del servidor</div></div></div>
         <div class="stat-card community-stat"><div class="stat-icon violet">▣</div><div><div class="stat-label">Tickets abiertos</div><div class="stat-value green" id="st-tickets">…</div><div class="delta">Pendientes de atención</div></div></div>
@@ -345,7 +347,7 @@ body{background:radial-gradient(circle at 78% 0%,rgba(22,230,245,.07),transparen
         <div class="form-row">
           <div class="form-group">
             <label>Título del embed</label>
-            <input type="text" id="ar-title" maxlength="100" placeholder="Elige tu país 🌎">
+            <input type="text" id="ar-title" maxlength="100" placeholder="Elige tu país 🌎" oninput="updateAutorolePreview()">
           </div>
           <div class="form-group">
             <label>Imagen del embed (URL)</label>
@@ -358,11 +360,11 @@ body{background:radial-gradient(circle at 78% 0%,rgba(22,230,245,.07),transparen
         </div>
         <div class="toggle-row" style="margin-top:14px">
           <div class="toggle-info"><strong>Solo uno</strong><span>Al elegir un rol, quita los demás roles de este panel</span></div>
-          <label class="toggle"><input type="checkbox" id="ar-single-choice"><div class="toggle-track"></div><div class="toggle-thumb"></div></label>
+          <label class="toggle"><input type="checkbox" id="ar-single-choice" onchange="updateAutorolePreview()"><div class="toggle-track"></div><div class="toggle-thumb"></div></label>
         </div>
         <div class="form-group" style="margin-top:14px">
           <label>Rol requerido para usar el panel</label>
-          <select id="ar-required-role"><option value="">— Cualquiera puede usarlo —</option></select>
+          <select id="ar-required-role" onchange="updateAutorolePreview()"><option value="">— Cualquiera puede usarlo —</option></select>
           <div class="hint">Si eliges un rol, solo los miembros que lo tengan podrán pulsar los botones y asignarse roles.</div>
         </div>
 
@@ -374,12 +376,20 @@ body{background:radial-gradient(circle at 78% 0%,rgba(22,230,245,.07),transparen
         </div>
 
         <!-- Vista previa -->
-        <label style="margin-top:8px;display:block">Vista previa</label>
+          <label style="margin-top:8px;display:block">Vista previa del embed</label>
         <div class="ticket-preview" id="ar-preview">
-          <div class="ticket-preview-title" id="ar-preview-title">—</div>
-          <div class="ticket-preview-desc" id="ar-preview-desc"></div>
-          <img id="ar-preview-image" alt="" style="display:none;max-width:100%;max-height:160px;border-radius:6px;margin:10px 0">
-          <div class="ticket-preview-buttons" id="ar-preview-buttons"></div>
+          <div class="discord-embed-preview">
+            <div class="discord-embed-accent" id="ar-preview-accent"></div>
+            <div class="discord-embed-content">
+              <div class="discord-preview-author">🏷️ <b>Abo · Panel de autoroles</b></div>
+              <div class="ticket-preview-title" id="ar-preview-title">—</div>
+              <div class="ticket-preview-desc" id="ar-preview-desc"></div>
+              <img id="ar-preview-image" alt="Vista previa de la imagen">
+              <div class="ticket-preview-buttons" id="ar-preview-buttons"></div>
+              <div class="discord-preview-meta" id="ar-preview-meta"></div>
+              <div class="discord-preview-footer">Los botones se verán en Discord con los estilos seleccionados</div>
+            </div>
+          </div>
         </div>
 
         <div class="hint" style="margin-top:10px">Después de guardar, usa <code>/autoroles publicar</code> en Discord para mandarlo al canal. Si ya estaba publicado, el bot actualiza el mensaje solo en ~1 minuto.</div>
@@ -478,11 +488,11 @@ body{background:radial-gradient(circle at 78% 0%,rgba(22,230,245,.07),transparen
         </div>
         <div class="form-row">
           <div class="form-group">
-            <label>Hora de la pregunta (UTC)</label>
+            <label>Hora de la pregunta (México)</label>
             <input type="number" id="pq-question-hour" min="0" max="23" step="1" placeholder="12">
           </div>
           <div class="form-group">
-            <label>Hora de resultados (UTC)</label>
+            <label>Hora de resultados (México)</label>
             <input type="number" id="pq-results-hour" min="0" max="23" step="1" placeholder="20">
           </div>
         </div>
@@ -505,13 +515,24 @@ body{background:radial-gradient(circle at 78% 0%,rgba(22,230,245,.07),transparen
         <div class="form-group">
           <label>Imágenes o GIFs del embed <span class="badge">HASTA 3 · ROTATIVOS</span></label>
           <div class="form-row">
-            <input type="url" id="pq-image-url-1" placeholder="https://ejemplo.com/imagen-o-gif-1.gif">
-            <input type="url" id="pq-image-url-2" placeholder="https://ejemplo.com/imagen-o-gif-2.png">
-            <input type="url" id="pq-image-url-3" placeholder="https://ejemplo.com/imagen-o-gif-3.gif">
+            <input type="url" id="pq-image-url-1" placeholder="https://ejemplo.com/imagen-o-gif-1.gif" oninput="updateQuestionPreview()">
+            <input type="url" id="pq-image-url-2" placeholder="https://ejemplo.com/imagen-o-gif-2.png" oninput="updateQuestionPreview()">
+            <input type="url" id="pq-image-url-3" placeholder="https://ejemplo.com/imagen-o-gif-3.gif" oninput="updateQuestionPreview()">
           </div>
           <div class="hint">Opcional. Añade hasta tres enlaces directos; Abo usará uno distinto en cada publicación y volverá al primero al terminar.</div>
         </div>
-        <div class="hint">Las horas se interpretan en UTC. Las respuestas se guardan asociadas al usuario solo para evitar duplicados; nunca se muestran nombres en los resultados.</div>
+        <label style="margin-top:12px;display:block">Vista previa del embed</label>
+        <div class="ticket-preview">
+          <div class="discord-embed-preview"><div class="discord-embed-accent" style="background:#57f287"></div><div class="discord-embed-content">
+            <div class="discord-preview-author">❓ <b>Abo · Pregunta del día</b></div>
+            <div class="ticket-preview-title">Pregunta del día</div>
+            <div class="ticket-preview-desc">¿Cuál es tu juego favorito y por qué?</div>
+            <img id="pq-preview-image" alt="Vista previa de imagen">
+            <div class="ticket-preview-buttons"><button class="ticket-preview-button" type="button">Responder</button></div>
+            <div class="discord-preview-footer">Abo · Las mejores respuestas se publicarán después</div>
+          </div></div>
+        </div>
+        <div class="hint">Introduce las horas directamente en la zona horaria de Ciudad de México. Las respuestas se guardan asociadas al usuario solo para evitar duplicados; nunca se muestran nombres en los resultados.</div>
         <div class="actions-bar">
           <button class="btn btn-ghost" type="button" onclick="loadQuestionSettings()">Descartar</button>
           <button class="btn btn-ghost" type="button" onclick="testQuestions()">▶ Probar ahora</button>
@@ -690,7 +711,7 @@ body{background:radial-gradient(circle at 78% 0%,rgba(22,230,245,.07),transparen
 
 <div class="modal-backdrop" id="messages-modal" onclick="if(event.target===this)closeMessagesDetails()">
   <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="messages-modal-title" style="width:min(760px,100%)">
-    <div class="modal-head"><div><div class="card-title" id="messages-modal-title" style="margin:0">Mensajes de las últimas 24 horas</div><div class="hint" id="messages-modal-subtitle">Cargando…</div></div><button class="btn btn-ghost btn-sm" type="button" onclick="closeMessagesDetails()">Cerrar</button></div>
+    <div class="modal-head"><div><div class="card-title" id="messages-modal-title" style="margin:0">Mensajes de hoy</div><div class="hint" id="messages-modal-subtitle">Cargando…</div></div><button class="btn btn-ghost btn-sm" type="button" onclick="closeMessagesDetails()">Cerrar</button></div>
     <div id="messages-hour-chart"><div class="spinner"></div></div>
     <div class="card-title" style="margin-top:18px;margin-bottom:8px">Miembros con más mensajes</div>
     <div id="messages-users"><div class="empty"><div class="spinner"></div></div></div>
@@ -771,10 +792,10 @@ function openMessagesDetails(){
   document.getElementById('messages-hour-chart').innerHTML='<div class="spinner"></div>';
   document.getElementById('messages-users').innerHTML='<div class="empty"><div class="spinner"></div></div>';
   apiFetch('/api/stats/'+GUILD+'/messages').then(d=>{
-    document.getElementById('messages-modal-subtitle').textContent=`Total: ${Number(d.total||0).toLocaleString()} mensajes · periodo de las últimas 24 horas`;
+    document.getElementById('messages-modal-subtitle').textContent=`Total: ${Number(d.total||0).toLocaleString()} mensajes · desde las 00:00 (hora de México)`;
     document.getElementById('messages-hour-chart').innerHTML=drawMessagesHourChart(d.hours||[]);
     const users=d.users||[];
-    if(!users.length){document.getElementById('messages-users').innerHTML='<div class="empty">No hay mensajes registrados en este periodo</div>';return;}
+    if(!users.length){document.getElementById('messages-users').innerHTML='<div class="empty">No hay mensajes registrados hoy</div>';return;}
     document.getElementById('messages-users').innerHTML=`<div style="overflow-x:auto"><table><thead><tr><th>#</th><th>Miembro</th><th>Mensajes</th><th>Porcentaje</th></tr></thead><tbody>${users.map((u,i)=>`<tr><td>${i+1}</td><td>${u.avatar?`<img src="${esc(u.avatar)}" alt="" style="width:24px;height:24px;border-radius:50%;vertical-align:middle;margin-right:7px">`:''}<strong>${esc(u.name||u.user_id)}</strong><br><code>${esc(u.user_id)}</code></td><td><b>${Number(u.count||0).toLocaleString()}</b></td><td style="min-width:150px"><div style="display:flex;align-items:center;gap:8px"><div style="height:8px;flex:1;background:var(--border);border-radius:5px;overflow:hidden"><div style="height:100%;width:${Math.min(100,Number(u.percent||0))}%;background:var(--blurple);border-radius:5px"></div></div><span>${Number(u.percent||0).toFixed(1)}%</span></div></td></tr>`).join('')}</tbody></table></div>`;
   }).catch(e=>{document.getElementById('messages-hour-chart').innerHTML='<div class="empty">No se pudo cargar el detalle</div>';document.getElementById('messages-users').innerHTML=`<div class="empty">${esc(e.message||'Error desconocido')}</div>`;});
 }
@@ -835,6 +856,12 @@ function loadSettings(){
   }).catch(()=>toast('No se pudieron cargar los ajustes','error'));
 }
 
+function updateQuestionPreview(){
+  const urls=[1,2,3].map(i=>document.getElementById('pq-image-url-'+i)?.value.trim()||'');
+  const img=document.getElementById('pq-preview-image');
+  const url=urls.find(value=>/^https?:\/\//i.test(value))||'';
+  img.src=url; img.style.display=url?'block':'none';
+}
 function loadQuestionSettings(){
   Promise.all([apiFetch('/api/questions/'+GUILD), loadQuestionChannels()]).then(([s])=>{
     setCheck('pq-enabled', !!s.enabled);
@@ -848,6 +875,7 @@ function loadQuestionSettings(){
     select.value=known?frequency:'custom';
     setVal('pq-frequency-custom', known?'':frequency);
     document.getElementById('pq-frequency-custom').style.display=known?'none':'block';
+    updateQuestionPreview();
   }).catch(()=>toast('No se pudo cargar la configuración de Preguntas','error'));
 }
 function loadQuestionChannels(){
@@ -1424,6 +1452,9 @@ function readArButtons(){
 function updateAutorolePreview(){
   document.getElementById('ar-preview-title').textContent = document.getElementById('ar-title').value || '—';
   document.getElementById('ar-preview-desc').textContent  = document.getElementById('ar-description').value;
+  const rawColor = document.getElementById('ar-color-hex').value.trim();
+  const color = /^#?[0-9a-f]{6}$/i.test(rawColor) ? (rawColor.startsWith('#')?rawColor:'#'+rawColor) : '#5865f2';
+  document.getElementById('ar-preview-accent').style.background = color;
   const imgUrl = document.getElementById('ar-image').value.trim();
   const img = document.getElementById('ar-preview-image');
   img.src = imgUrl; img.style.display = /^https?:\/\//i.test(imgUrl) ? 'block' : 'none';
@@ -1431,6 +1462,11 @@ function updateAutorolePreview(){
   document.getElementById('ar-preview-buttons').innerHTML = buttons.map(b=>`
     <button class="ticket-preview-button ${AR_STYLES[b.style]?.cls||''}" type="button">${esc(b.emoji)} ${esc(b.label)}</button>
   `).join('');
+  const required = document.getElementById('ar-required-role').selectedOptions?.[0]?.textContent || '';
+  const meta = [];
+  if(document.getElementById('ar-single-choice').checked) meta.push('<span>✓ Solo uno</span>');
+  if(required && !required.includes('Cualquiera')) meta.push(`<span>🔒 Requiere: ${esc(required)}</span>`);
+  document.getElementById('ar-preview-meta').innerHTML = meta.join('');
 }
 
 function renderArPanelsTable(){
