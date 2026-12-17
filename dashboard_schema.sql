@@ -117,8 +117,10 @@ CREATE TABLE IF NOT EXISTS moty_settings (
     nomination_end TIMESTAMPTZ,
     voting_start TIMESTAMPTZ,
     voting_end TIMESTAMPTZ,
+    nomination_duration_hours INTEGER NOT NULL DEFAULT 72,
     updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
+ALTER TABLE moty_settings ADD COLUMN IF NOT EXISTS nomination_duration_hours INTEGER NOT NULL DEFAULT 72;
 
 CREATE TABLE IF NOT EXISTS moty_events (
     id BIGSERIAL PRIMARY KEY,
@@ -134,11 +136,13 @@ CREATE TABLE IF NOT EXISTS moty_events (
     voting_message_id BIGINT,
     nomination_messages TEXT NOT NULL DEFAULT '',
     voting_messages TEXT NOT NULL DEFAULT '',
+    is_test BOOLEAN NOT NULL DEFAULT FALSE,
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     UNIQUE (guild_id, nomination_start)
 );
 ALTER TABLE moty_events ADD COLUMN IF NOT EXISTS nomination_messages TEXT NOT NULL DEFAULT '';
 ALTER TABLE moty_events ADD COLUMN IF NOT EXISTS voting_messages TEXT NOT NULL DEFAULT '';
+ALTER TABLE moty_events ADD COLUMN IF NOT EXISTS is_test BOOLEAN NOT NULL DEFAULT FALSE;
 CREATE INDEX IF NOT EXISTS idx_moty_events_guild_status ON moty_events (guild_id, status, nomination_end, voting_start, voting_end);
 
 CREATE TABLE IF NOT EXISTS moty_nominations (
