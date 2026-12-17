@@ -501,6 +501,15 @@ body{background:radial-gradient(circle at 78% 0%,rgba(22,230,245,.07),transparen
           </div>
           <div class="hint">La pregunta permanecerá abierta hasta la hora de resultados configurada.</div>
         </div>
+        <div class="form-group">
+          <label>Imágenes o GIFs del embed <span class="badge">HASTA 3 · ROTATIVOS</span></label>
+          <div class="form-row">
+            <input type="url" id="pq-image-url-1" placeholder="https://ejemplo.com/imagen-o-gif-1.gif">
+            <input type="url" id="pq-image-url-2" placeholder="https://ejemplo.com/imagen-o-gif-2.png">
+            <input type="url" id="pq-image-url-3" placeholder="https://ejemplo.com/imagen-o-gif-3.gif">
+          </div>
+          <div class="hint">Opcional. Añade hasta tres enlaces directos; Abo usará uno distinto en cada publicación y volverá al primero al terminar.</div>
+        </div>
         <div class="hint">Las horas se interpretan en UTC. Las respuestas se guardan asociadas al usuario solo para evitar duplicados; nunca se muestran nombres en los resultados.</div>
         <div class="actions-bar">
           <button class="btn btn-ghost" type="button" onclick="loadQuestionSettings()">Descartar</button>
@@ -510,7 +519,7 @@ body{background:radial-gradient(circle at 78% 0%,rgba(22,230,245,.07),transparen
       </div>
       <div class="card">
         <div class="card-title">Cómo funciona</div>
-        <div class="hint" style="font-size:13px;line-height:1.7;color:var(--text)">A la hora configurada, Abo genera una pregunta sobre un tema variado y la publica como embed. Los miembros pulsan <b>Responder anónimamente</b> y escriben su respuesta en un formulario privado. A la hora de resultados, la IA evalúa creatividad, relevancia, originalidad y respeto, y Abo publica las 10 mejores respuestas sin revelar quién las escribió.</div>
+          <div class="hint" style="font-size:13px;line-height:1.7;color:var(--text)">A la hora configurada, Abo genera una pregunta sobre un tema variado y la publica como embed. Los miembros pulsan <b>Responder</b> y escriben su respuesta en un formulario privado. A la hora de resultados, la IA evalúa creatividad, relevancia, originalidad y respeto, y Abo publica las 10 mejores respuestas sin revelar quién las escribió.</div>
       </div>
     </div>
 
@@ -765,6 +774,7 @@ function loadQuestionSettings(){
     setVal('pq-channel', s.channel_id||'');
     setVal('pq-question-hour', s.question_hour ?? 12);
     setVal('pq-results-hour', s.results_hour ?? 20);
+    [1,2,3].forEach(i=>setVal('pq-image-url-'+i, s['image_url_'+i]||''));
     const frequency=String(s.frequency_days||1);
     const select=document.getElementById('pq-frequency');
     const known=[...select.options].some(o=>o.value===frequency && o.value!=='custom');
@@ -788,12 +798,15 @@ function saveQuestionSettings(){
   const select=getVal('pq-frequency');
   const frequency=select==='custom'?getVal('pq-frequency-custom'):select;
   const hour=Number(getVal('pq-question-hour')), resultHour=Number(getVal('pq-results-hour')), days=Number(frequency);
+  const imageUrls=[1,2,3].map(i=>getVal('pq-image-url-'+i).trim());
   if(!/^\d{17,20}$/.test(getVal('pq-channel').trim())){toast('Selecciona un canal válido','error');return;}
   if(!Number.isInteger(hour)||hour<0||hour>23||!Number.isInteger(resultHour)||resultHour<0||resultHour>23){toast('Las horas deben estar entre 00 y 23','error');return;}
   if(!Number.isInteger(days)||days<1||days>365){toast('La frecuencia debe estar entre 1 y 365 días','error');return;}
+  if(imageUrls.some(url=>url && !/^https?:\/\/[^\s]{1,990}$/i.test(url))){toast('Cada imagen o GIF debe ser una URL http:// o https:// válida','error');return;}
   apiFetch('/api/questions/'+GUILD,{method:'POST',body:JSON.stringify({
     enabled:getCheck('pq-enabled'), channel_id:getVal('pq-channel').trim(), question_hour:hour,
     results_hour:resultHour, frequency_days:days,
+    image_url_1:imageUrls[0], image_url_2:imageUrls[1], image_url_3:imageUrls[2],
   })}).then(()=>toast('Configuración de Preguntas guardada ✅')).catch(e=>toast(e.message||'No se pudo guardar','error'));
 }
 function testQuestions(){
