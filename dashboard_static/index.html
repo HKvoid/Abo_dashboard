@@ -466,7 +466,7 @@ body{background:radial-gradient(circle at 78% 0%,rgba(22,230,245,.07),transparen
       <div class="section-heading">Preguntas</div>
       <div class="section-sub">Abo publica preguntas generadas por IA, recibe respuestas anónimas y comparte las 10 mejores.</div>
       <div class="card">
-        <div class="card-title">❓ Programación de preguntas <span class="badge">HORARIO UTC</span></div>
+        <div class="card-title">❓ Programación de preguntas <span class="badge">DURACIONES AUTOMÁTICAS</span></div>
         <div class="toggle-row">
           <div class="toggle-info"><strong>Activar preguntas automáticas</strong><span>El bot generará y publicará preguntas según esta configuración</span></div>
           <label class="toggle"><input type="checkbox" id="pq-enabled"><div class="toggle-track"></div><div class="toggle-thumb"></div></label>
@@ -527,24 +527,24 @@ body{background:radial-gradient(circle at 78% 0%,rgba(22,230,245,.07),transparen
     <!-- ═══ MOTY ═══ -->
     <div class="panel" id="panel-moty">
       <div class="section-heading">MOTY</div>
-      <div class="section-sub">Member Of The Year: nominaciones anónimas por categorías, top 3 en cada una y votación final.</div>
+      <div class="section-sub">Member Of The Year: ciclos automáticos por horas, categorías y top 3 en cada una.</div>
       <div class="card">
-        <div class="card-title">🏆 Configuración de MOTY <span class="badge">HORARIO UTC</span></div>
+        <div class="card-title">🏆 Configuración de MOTY <span class="badge">DURACIONES AUTOMÁTICAS</span></div>
         <div class="toggle-row">
           <div class="toggle-info"><strong>Activar MOTY</strong><span>Abo publicará las nominaciones y la votación automáticamente</span></div>
           <label class="toggle"><input type="checkbox" id="moty-enabled"><div class="toggle-track"></div><div class="toggle-thumb"></div></label>
         </div>
         <div class="form-group" style="margin-top:16px"><label>Canal de MOTY</label><select id="moty-channel"><option value="">Cargando canales…</option></select><div class="hint">Las nominaciones y votaciones se publicarán en este canal.</div></div>
         <div class="form-row">
-          <div class="form-group"><label>Inicio de nominaciones (UTC)</label><input type="datetime-local" id="moty-nomination-start"></div>
-          <div class="form-group"><label>Fin de nominaciones (UTC)</label><input type="datetime-local" id="moty-nomination-end"></div>
+          <div class="form-group"><label>Duración de nominaciones (horas)</label><input type="number" min="1" max="720" step="1" id="moty-duration-hours" value="72"></div>
+          <div class="form-group"><label>Después de nominaciones</label><input type="text" value="24 horas de espera" disabled></div>
         </div>
         <div class="form-row">
-          <div class="form-group"><label>Inicio de votaciones (UTC)</label><input type="datetime-local" id="moty-voting-start"></div>
-          <div class="form-group"><label>Fin de votaciones (UTC)</label><input type="datetime-local" id="moty-voting-end"></div>
+          <div class="form-group"><label>Duración de votaciones</label><input type="text" value="72 horas (obligatorio)" disabled></div>
+          <div class="form-group"><label>Inicio del ciclo</label><input type="text" value="Al guardar la configuración" disabled></div>
         </div>
-        <div class="hint">La duración de nominaciones se define con las fechas de inicio y fin. Abo abrirá una votación por cada categoría (Más amigable, Más gracioso y MEJOR MIEMBRO DEL SERVIDOR) con las 3 personas más nominadas en cada una.</div>
-        <div class="actions-bar"><button class="btn btn-ghost" type="button" onclick="loadMoty()">Descartar</button><button class="btn btn-primary" type="button" onclick="saveMoty()">Guardar MOTY</button></div>
+        <div class="hint">Al guardar con MOTY activado, las nominaciones comienzan inmediatamente durante el número de horas indicado. Después Abo espera 24 horas y publica las votaciones, que permanecen abiertas exactamente 72 horas. Las horas se calculan automáticamente; no necesitas introducir fechas.</div>
+        <div class="actions-bar"><button class="btn btn-ghost" type="button" onclick="loadMoty()">Descartar</button><button class="btn btn-primary" type="button" onclick="saveMoty()">Guardar MOTY</button><button class="btn btn-ghost" type="button" onclick="testMoty()">▶ Prueba (2 min por paso)</button></div>
       </div>
       <div class="card">
         <div class="card-title">📊 Resultados y estadísticas</div>
@@ -717,7 +717,7 @@ function logout(){ fetch('/auth/logout').finally(()=>{ localStorage.removeItem('
 async function apiFetch(path, opts={}){
   const headers = {'Content-Type':'application/json', ...(opts.headers||{})};
   const res = await fetch(API+path, {...opts, headers});
-  if(!res.ok) throw new Error(await res.text());
+  if(!res.ok){const t=await res.text();let msg=t;try{msg=JSON.parse(t).error||t;}catch(_){}throw new Error(msg);}
   return res.json();
 }
 
@@ -850,30 +850,25 @@ function testQuestions(){
     .catch(e=>toast(e.message||'No se pudo solicitar la prueba','error'));
 }
 
-function motyInputDate(value){
-  if(!value)return '';
-  const d=new Date(value); if(Number.isNaN(d.getTime()))return '';
-  const pad=n=>String(n).padStart(2,'0');
-  return `${d.getUTCFullYear()}-${pad(d.getUTCMonth()+1)}-${pad(d.getUTCDate())}T${pad(d.getUTCHours())}:${pad(d.getUTCMinutes())}`;
-}
-function motyDateValue(id){
-  const value=getVal(id).trim(); return value ? value+':00Z' : '';
-}
 function loadMoty(){
   Promise.all([apiFetch('/api/moty/'+GUILD),loadQuestionChannels()]).then(([d])=>{
     setCheck('moty-enabled',!!d.enabled); setVal('moty-channel',d.channel_id||'');
-    setVal('moty-nomination-start',motyInputDate(d.nomination_start)); setVal('moty-nomination-end',motyInputDate(d.nomination_end));
-    setVal('moty-voting-start',motyInputDate(d.voting_start)); setVal('moty-voting-end',motyInputDate(d.voting_end));
+    setVal('moty-duration-hours',d.nomination_duration_hours||72);
     renderMotyResults(d.events||[]);
   }).catch(e=>toast(e.message||'No se pudo cargar MOTY','error'));
 }
 function saveMoty(){
-  const data={enabled:getCheck('moty-enabled'),channel_id:getVal('moty-channel').trim(),
-    nomination_start:motyDateValue('moty-nomination-start'),nomination_end:motyDateValue('moty-nomination-end'),
-    voting_start:motyDateValue('moty-voting-start'),voting_end:motyDateValue('moty-voting-end')};
+  const duration=Number.parseInt(getVal('moty-duration-hours').trim(),10);
+  const data={enabled:getCheck('moty-enabled'),channel_id:getVal('moty-channel').trim(),nomination_duration_hours:duration};
   if(!/^\d{17,20}$/.test(data.channel_id)){toast('Selecciona un canal válido','error');return;}
-  if(Object.values(data).slice(2).some(v=>!v)){toast('Completa todas las fechas de MOTY','error');return;}
-  apiFetch('/api/moty/'+GUILD,{method:'POST',body:JSON.stringify(data)}).then(()=>{toast('MOTY guardado ✅');loadMoty();}).catch(e=>toast(e.message||'No se pudo guardar MOTY','error'));
+  if(!Number.isInteger(duration)||duration<1||duration>720){toast('La duración debe estar entre 1 y 720 horas','error');return;}
+  apiFetch('/api/moty/'+GUILD,{method:'POST',body:JSON.stringify(data)}).then(()=>{toast('MOTY guardado: nominaciones iniciadas ✅');loadMoty();}).catch(e=>toast(e.message||'No se pudo guardar MOTY','error'));
+}
+function testMoty(){
+  const channel=getVal('moty-channel').trim();
+  if(!/^\d{17,20}$/.test(channel)){toast('Selecciona un canal válido antes de iniciar la prueba','error');return;}
+  if(!confirm('Se publicarán mensajes de prueba en este canal. Nominaciones: 2 min; espera: 2 min; votación: 2 min. ¿Continuar?'))return;
+  apiFetch('/api/moty/'+GUILD+'/test',{method:'POST',body:JSON.stringify({channel_id:channel})}).then(d=>{toast(d.message||'Prueba iniciada ✅');loadMoty();}).catch(e=>toast(e.message||'No se pudo iniciar la prueba','error'));
 }
 const MOTY_CATEGORIES=[['amigable','Más amigable'],['gracioso','Más gracioso'],['mejor_miembro','MEJOR MIEMBRO DEL SERVIDOR']];
 function renderMotyResults(events){
