@@ -1373,25 +1373,30 @@ def test_moty(guild_id):
 @app.get("/api/stats/<int:guild_id>/messages")
 @require_auth
 def get_message_details(guild_id):
-    """Detalle de las últimas 24 horas de mensajes del servidor."""
+    """Detalle de los mensajes del día actual en la zona horaria de México."""
     rows = run_async(_fetch(
         """SELECT user_id::text AS user_id, COUNT(*)::int AS count
            FROM message_events
-           WHERE guild_id=$1 AND created_at >= NOW() - INTERVAL '24 hours'
+           WHERE guild_id=$1
+             AND created_at >= date_trunc('day', NOW() AT TIME ZONE 'America/Mexico_City')
+                              AT TIME ZONE 'America/Mexico_City'
            GROUP BY user_id ORDER BY count DESC, user_id LIMIT 25""", guild_id
     ))
     hours = run_async(_fetch(
-        """WITH buckets AS (
-             SELECT generate_series(
-               date_trunc('hour', NOW() - INTERVAL '23 hours'),
-               date_trunc('hour', NOW()), INTERVAL '1 hour'
-             ) AS bucket
+        """WITH bounds AS (
+             SELECT date_trunc('day', NOW() AT TIME ZONE 'America/Mexico_City') AS start_local,
+                    date_trunc('hour', NOW() AT TIME ZONE 'America/Mexico_City') AS end_local
+           ), buckets AS (
+             SELECT generate_series(start_local, end_local, INTERVAL '1 hour') AS bucket
+             FROM bounds
            )
            SELECT to_char(b.bucket, 'HH24:00') AS hour,
                   COALESCE(COUNT(m.id), 0)::int AS count
            FROM buckets b
            LEFT JOIN message_events m
-             ON m.guild_id=$1 AND m.created_at >= b.bucket AND m.created_at < b.bucket + INTERVAL '1 hour'
+             ON m.guild_id=$1
+            AND m.created_at >= (b.bucket AT TIME ZONE 'America/Mexico_City')
+            AND m.created_at < ((b.bucket + INTERVAL '1 hour') AT TIME ZONE 'America/Mexico_City')
            GROUP BY b.bucket ORDER BY b.bucket""", guild_id
     ))
     total = sum(row["count"] for row in rows)
@@ -1421,7 +1426,10 @@ def get_stats(guild_id):
     activity["online"] = bool(activity.get("live"))
     activity.pop("live", None)
     return jsonify({
-        "messages_day": run_async(_fetchval("SELECT COUNT(*) FROM message_events WHERE guild_id=$1 AND created_at >= NOW() - INTERVAL '24 hours'", guild_id)),
+        "messages_day": run_async(_fetchval("""SELECT COUNT(*) FROM message_events
+            WHERE guild_id=$1
+              AND created_at >= date_trunc('day', NOW() AT TIME ZONE 'America/Mexico_City')
+                               AT TIME ZONE 'America/Mexico_City'""", guild_id)),
         "members_new_day": run_async(_fetchval("SELECT COUNT(*) FROM member_joins WHERE guild_id=$1 AND created_at >= NOW() - INTERVAL '24 hours'", guild_id)),
         "warns_total": run_async(_fetchval("SELECT COUNT(*) FROM warns WHERE guild_id=$1", guild_id)),
         "tickets_open": run_async(_fetchval("SELECT COUNT(*) FROM tickets WHERE guild_id=$1 AND status='open'", guild_id)),

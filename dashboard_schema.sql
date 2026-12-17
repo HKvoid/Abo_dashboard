@@ -134,6 +134,7 @@ CREATE TABLE IF NOT EXISTS moty_events (
     nomination_message_id BIGINT,
     luck_message_id BIGINT,
     voting_message_id BIGINT,
+    result_message_id BIGINT,
     nomination_messages TEXT NOT NULL DEFAULT '',
     voting_messages TEXT NOT NULL DEFAULT '',
     is_test BOOLEAN NOT NULL DEFAULT FALSE,
@@ -143,6 +144,7 @@ CREATE TABLE IF NOT EXISTS moty_events (
 );
 ALTER TABLE moty_events ADD COLUMN IF NOT EXISTS nomination_messages TEXT NOT NULL DEFAULT '';
 ALTER TABLE moty_events ADD COLUMN IF NOT EXISTS voting_messages TEXT NOT NULL DEFAULT '';
+ALTER TABLE moty_events ADD COLUMN IF NOT EXISTS result_message_id BIGINT;
 ALTER TABLE moty_events ADD COLUMN IF NOT EXISTS is_test BOOLEAN NOT NULL DEFAULT FALSE;
 ALTER TABLE moty_events ADD COLUMN IF NOT EXISTS cancelled BOOLEAN NOT NULL DEFAULT FALSE;
 CREATE INDEX IF NOT EXISTS idx_moty_events_guild_status ON moty_events (guild_id, status, nomination_end, voting_start, voting_end);
