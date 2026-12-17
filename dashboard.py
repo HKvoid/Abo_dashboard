@@ -1067,6 +1067,32 @@ def delete_autorole_button(guild_id, button_id):
     return jsonify({"ok": True})
 
 # ── Preguntas programadas ─────────────────────────────────────────────────────
+@app.get("/api/channels/<int:guild_id>")
+@require_auth
+def get_guild_channels(guild_id):
+    """Lista canales de texto/anuncios para selectores del dashboard."""
+    try:
+        channels = run_async(_discord_request(
+            "GET", f"https://discord.com/api/v10/guilds/{guild_id}/channels"
+        ))
+    except RuntimeError as error:
+        return jsonify({"error": str(error)}), 502
+    categories = {str(c["id"]): c.get("name", "") for c in channels if c.get("type") == 4}
+    result = []
+    for channel in channels:
+        if channel.get("type") not in {0, 5}:
+            continue
+        result.append({
+            "id": str(channel["id"]),
+            "name": channel.get("name", "canal"),
+            "type": channel.get("type"),
+            "category": categories.get(str(channel.get("parent_id")), ""),
+            "position": channel.get("position", 0),
+        })
+    result.sort(key=lambda item: (item["category"].lower(), item["position"], item["name"].lower()))
+    return jsonify({"channels": result})
+
+
 @app.get("/api/questions/<int:guild_id>")
 @require_auth
 def get_question_settings(guild_id):
@@ -1126,6 +1152,21 @@ def save_question_settings(guild_id):
         guild_id, int(channel_id), question_hour, results_hour, frequency_days, enabled,
     ))
     return jsonify({"ok": True})
+
+
+@app.post("/api/questions/<int:guild_id>/test")
+@require_auth
+def test_questions(guild_id):
+    row = run_async(_fetchrow(
+        "SELECT channel_id FROM question_settings WHERE guild_id=$1", guild_id
+    ))
+    if not row or not row["channel_id"]:
+        return jsonify({"error": "Guarda primero un canal para Preguntas"}), 400
+    run_async(_execute(
+        "UPDATE question_settings SET test_requested=TRUE, updated_at=NOW() WHERE guild_id=$1",
+        guild_id,
+    ))
+    return jsonify({"ok": True, "message": "Prueba solicitada; se publicará en menos de un minuto"})
 
 
 # ── Stats ─────────────────────────────────────────────────────────────────────

@@ -71,9 +71,11 @@ CREATE TABLE IF NOT EXISTS question_settings (
     results_hour SMALLINT NOT NULL DEFAULT 20 CHECK (results_hour BETWEEN 0 AND 23),
     frequency_days INTEGER NOT NULL DEFAULT 1 CHECK (frequency_days BETWEEN 1 AND 365),
     enabled BOOLEAN NOT NULL DEFAULT FALSE,
+    test_requested BOOLEAN NOT NULL DEFAULT FALSE,
     last_question_at TIMESTAMPTZ,
     updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
+ALTER TABLE question_settings ADD COLUMN IF NOT EXISTS test_requested BOOLEAN NOT NULL DEFAULT FALSE;
 
 CREATE TABLE IF NOT EXISTS questions (
     id BIGSERIAL PRIMARY KEY,
