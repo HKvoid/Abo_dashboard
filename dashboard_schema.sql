@@ -72,10 +72,16 @@ CREATE TABLE IF NOT EXISTS question_settings (
     frequency_days INTEGER NOT NULL DEFAULT 1 CHECK (frequency_days BETWEEN 1 AND 365),
     enabled BOOLEAN NOT NULL DEFAULT FALSE,
     test_requested BOOLEAN NOT NULL DEFAULT FALSE,
+    image_url_1 TEXT NOT NULL DEFAULT '',
+    image_url_2 TEXT NOT NULL DEFAULT '',
+    image_url_3 TEXT NOT NULL DEFAULT '',
     last_question_at TIMESTAMPTZ,
     updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 ALTER TABLE question_settings ADD COLUMN IF NOT EXISTS test_requested BOOLEAN NOT NULL DEFAULT FALSE;
+ALTER TABLE question_settings ADD COLUMN IF NOT EXISTS image_url_1 TEXT NOT NULL DEFAULT '';
+ALTER TABLE question_settings ADD COLUMN IF NOT EXISTS image_url_2 TEXT NOT NULL DEFAULT '';
+ALTER TABLE question_settings ADD COLUMN IF NOT EXISTS image_url_3 TEXT NOT NULL DEFAULT '';
 
 CREATE TABLE IF NOT EXISTS questions (
     id BIGSERIAL PRIMARY KEY,

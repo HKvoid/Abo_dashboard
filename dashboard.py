@@ -1098,13 +1098,14 @@ def get_guild_channels(guild_id):
 def get_question_settings(guild_id):
     row = run_async(_fetchrow(
         """SELECT guild_id, channel_id, question_hour, results_hour, frequency_days,
-                  enabled, last_question_at, updated_at
+                  enabled, image_url_1, image_url_2, image_url_3, last_question_at, updated_at
            FROM question_settings WHERE guild_id=$1""", guild_id
     ))
     if not row:
         return jsonify({
             "guild_id": str(guild_id), "channel_id": "", "question_hour": 12,
             "results_hour": 20, "frequency_days": 1, "enabled": False,
+            "image_url_1": "", "image_url_2": "", "image_url_3": "",
         })
     item = dict(row)
     for key in ("guild_id", "channel_id"):
@@ -1131,6 +1132,9 @@ def save_question_settings(guild_id):
         return jsonify({"error": "Las horas deben estar entre 00 y 23"}), 400
     if not 1 <= frequency_days <= 365:
         return jsonify({"error": "La frecuencia debe estar entre 1 y 365 días"}), 400
+    image_urls = [str(body.get(f"image_url_{index}", "") or "").strip()[:1000] for index in range(1, 4)]
+    if any(url and not re.match(r"^https?://[^\s]{1,990}$", url, re.IGNORECASE) for url in image_urls):
+        return jsonify({"error": "Cada imagen o GIF debe ser una URL http:// o https:// válida"}), 400
     if not BOT_TOKEN:
         return jsonify({"error": "Falta BOT_TOKEN en el dashboard"}), 500
     try:
@@ -1144,12 +1148,15 @@ def save_question_settings(guild_id):
     enabled = bool(body.get("enabled", False))
     run_async(_execute(
         """INSERT INTO question_settings
-           (guild_id, channel_id, question_hour, results_hour, frequency_days, enabled, updated_at)
-           VALUES ($1,$2,$3,$4,$5,$6,NOW())
+           (guild_id, channel_id, question_hour, results_hour, frequency_days, enabled,
+            image_url_1, image_url_2, image_url_3, updated_at)
+           VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,NOW())
            ON CONFLICT (guild_id) DO UPDATE SET channel_id=EXCLUDED.channel_id,
              question_hour=EXCLUDED.question_hour, results_hour=EXCLUDED.results_hour,
-             frequency_days=EXCLUDED.frequency_days, enabled=EXCLUDED.enabled, updated_at=NOW()""",
-        guild_id, int(channel_id), question_hour, results_hour, frequency_days, enabled,
+             frequency_days=EXCLUDED.frequency_days, enabled=EXCLUDED.enabled,
+             image_url_1=EXCLUDED.image_url_1, image_url_2=EXCLUDED.image_url_2,
+             image_url_3=EXCLUDED.image_url_3, updated_at=NOW()""",
+        guild_id, int(channel_id), question_hour, results_hour, frequency_days, enabled, *image_urls,
     ))
     return jsonify({"ok": True})
 
