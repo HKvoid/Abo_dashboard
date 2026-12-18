@@ -1078,6 +1078,7 @@ def get_guild_channels(guild_id):
     except RuntimeError as error:
         return jsonify({"error": str(error)}), 502
     categories = {str(c["id"]): c.get("name", "") for c in channels if c.get("type") == 4}
+    category_result = [{"id": str(c["id"]), "name": c.get("name", "categoría")} for c in channels if c.get("type") == 4]
     result = []
     for channel in channels:
         if channel.get("type") not in {0, 5}:
@@ -1090,7 +1091,29 @@ def get_guild_channels(guild_id):
             "position": channel.get("position", 0),
         })
     result.sort(key=lambda item: (item["category"].lower(), item["position"], item["name"].lower()))
-    return jsonify({"channels": result})
+    return jsonify({"channels": result, "categories": category_result})
+
+
+@app.get("/api/members/<int:guild_id>")
+@require_auth
+def get_guild_members(guild_id):
+    """Lista miembros para evitar pedir IDs manualmente en el dashboard."""
+    if not BOT_TOKEN:
+        return jsonify({"error": "Falta BOT_TOKEN en el dashboard"}), 500
+    try:
+        members = run_async(_discord_request(
+            "GET", f"https://discord.com/api/v10/guilds/{guild_id}/members?limit=1000"
+        ))
+    except RuntimeError as error:
+        return jsonify({"error": str(error)}), 502
+    result = []
+    for member in members or []:
+        user = member.get("user", {})
+        if user.get("bot"):
+            continue
+        result.append({"id": str(user.get("id")), "name": user.get("global_name") or user.get("username") or str(user.get("id"))})
+    result.sort(key=lambda item: item["name"].lower())
+    return jsonify({"members": result})
 
 
 @app.get("/api/questions/<int:guild_id>")
@@ -1098,20 +1121,25 @@ def get_guild_channels(guild_id):
 def get_question_settings(guild_id):
     row = run_async(_fetchrow(
         """SELECT guild_id, channel_id, question_hour, results_hour, frequency_days,
-                  enabled, image_url_1, image_url_2, image_url_3, last_question_at, updated_at
+                  enabled, publish_requested, results_requested, image_url_1, image_url_2, image_url_3, last_question_at, updated_at
            FROM question_settings WHERE guild_id=$1""", guild_id
     ))
     if not row:
         return jsonify({
             "guild_id": str(guild_id), "channel_id": "", "question_hour": 12,
             "results_hour": 20, "frequency_days": 1, "enabled": False,
+            "publish_requested": False, "results_requested": False,
             "image_url_1": "", "image_url_2": "", "image_url_3": "",
+            "active_question": False,
         })
     item = dict(row)
     for key in ("guild_id", "channel_id"):
         if item.get(key) is not None: item[key] = str(item[key])
     for key in ("last_question_at", "updated_at"):
         if item.get(key): item[key] = item[key].isoformat()
+    item["active_question"] = bool(run_async(_fetchval(
+        "SELECT EXISTS(SELECT 1 FROM questions WHERE guild_id=$1 AND status='open')", guild_id
+    )))
     return jsonify(item)
 
 
@@ -1174,6 +1202,35 @@ def test_questions(guild_id):
         guild_id,
     ))
     return jsonify({"ok": True, "message": "Prueba solicitada; se publicará en menos de un minuto"})
+
+
+@app.post("/api/questions/<int:guild_id>/publish")
+@require_auth
+def publish_question_now(guild_id):
+    row = run_async(_fetchrow("SELECT channel_id FROM question_settings WHERE guild_id=$1", guild_id))
+    if not row or not row["channel_id"]:
+        return jsonify({"error": "Guarda primero un canal para Preguntas"}), 400
+    active = run_async(_fetchrow("SELECT id FROM questions WHERE guild_id=$1 AND status='open' LIMIT 1", guild_id))
+    if active:
+        return jsonify({"error": "Ya hay una pregunta abierta; termina sus resultados antes de publicar otra"}), 409
+    run_async(_execute(
+        "UPDATE question_settings SET publish_requested=TRUE, updated_at=NOW() WHERE guild_id=$1", guild_id
+    ))
+    return jsonify({"ok": True, "message": "Pregunta solicitada; se publicará en menos de un minuto"})
+
+
+@app.post("/api/questions/<int:guild_id>/results")
+@require_auth
+def publish_question_results_now(guild_id):
+    active = run_async(_fetchrow(
+        "SELECT id FROM questions WHERE guild_id=$1 AND status='open' ORDER BY created_at ASC LIMIT 1", guild_id
+    ))
+    if not active:
+        return jsonify({"error": "No hay una pregunta abierta para terminar"}), 409
+    run_async(_execute(
+        "UPDATE question_settings SET results_requested=TRUE, updated_at=NOW() WHERE guild_id=$1", guild_id
+    ))
+    return jsonify({"ok": True, "message": "Resultados solicitados; se publicarán en menos de un minuto"})
 
 
 def _moty_datetime(value):
@@ -1304,16 +1361,75 @@ def start_moty(guild_id):
     if settings["enabled"]:
         return jsonify({"error": "El MOTY ya está iniciado"}), 409
     start_time = datetime.now(timezone.utc)
-    duration_hours = int(settings["nomination_duration_hours"] or 72)
-    nomination_end = start_time + timedelta(hours=duration_hours)
-    voting_start = nomination_end + timedelta(hours=24)
-    voting_end = voting_start + timedelta(hours=72)
+    # Las fechas se conservan para compatibilidad, pero las etapas normales
+    # avanzan exclusivamente mediante los botones del dashboard.
+    nomination_end = start_time + timedelta(days=3650)
+    voting_start = nomination_end
+    voting_end = nomination_end
     run_async(_execute(
         """UPDATE moty_settings SET enabled=TRUE, nomination_start=$2, nomination_end=$3,
            voting_start=$4, voting_end=$5, updated_at=NOW() WHERE guild_id=$1""",
         guild_id, start_time, nomination_end, voting_start, voting_end,
     ))
     return jsonify({"ok": True, "started": True, "message": "MOTY iniciado. Las nominaciones ya están abiertas."})
+
+
+@app.post("/api/moty/<int:guild_id>/end-nominations")
+@require_auth
+def end_moty_nominations(guild_id):
+    event = run_async(_fetchrow(
+        """SELECT id FROM moty_events WHERE guild_id=$1 AND is_test=FALSE
+           AND status='nominations' ORDER BY created_at DESC LIMIT 1""", guild_id
+    ))
+    if not event:
+        return jsonify({"error": "No hay nominaciones activas para terminar"}), 409
+    now = datetime.now(timezone.utc)
+    run_async(_execute(
+        "UPDATE moty_events SET nomination_end=$2, status='between' WHERE id=$1", event["id"], now
+    ))
+    run_async(_execute(
+        "UPDATE moty_settings SET nomination_end=$2, updated_at=NOW() WHERE guild_id=$1", guild_id, now
+    ))
+    return jsonify({"ok": True, "message": "Nominaciones terminadas. Ahora puedes iniciar las votaciones finales."})
+
+
+@app.post("/api/moty/<int:guild_id>/start-voting")
+@require_auth
+def start_moty_voting(guild_id):
+    event = run_async(_fetchrow(
+        """SELECT id FROM moty_events WHERE guild_id=$1 AND is_test=FALSE
+           AND status='between' ORDER BY created_at DESC LIMIT 1""", guild_id
+    ))
+    if not event:
+        return jsonify({"error": "Primero termina las nominaciones"}), 409
+    now = datetime.now(timezone.utc)
+    far_end = now + timedelta(days=3650)
+    run_async(_execute(
+        "UPDATE moty_events SET voting_start=$2, voting_end=$3, status='voting' WHERE id=$1",
+        event["id"], now, far_end,
+    ))
+    run_async(_execute(
+        "UPDATE moty_settings SET voting_start=$2, voting_end=$3, updated_at=NOW() WHERE guild_id=$1",
+        guild_id, now, far_end,
+    ))
+    return jsonify({"ok": True, "message": "Votaciones finales iniciadas. El panel aparecerá en unos segundos."})
+
+
+@app.post("/api/moty/<int:guild_id>/end-voting")
+@require_auth
+def end_moty_voting(guild_id):
+    event = run_async(_fetchrow(
+        """SELECT id FROM moty_events WHERE guild_id=$1 AND is_test=FALSE
+           AND status='voting' ORDER BY created_at DESC LIMIT 1""", guild_id
+    ))
+    if not event:
+        return jsonify({"error": "No hay una votación activa para terminar"}), 409
+    now = datetime.now(timezone.utc)
+    run_async(_execute("UPDATE moty_events SET voting_end=$2 WHERE id=$1", event["id"], now))
+    run_async(_execute(
+        "UPDATE moty_settings SET voting_end=$2, updated_at=NOW() WHERE guild_id=$1", guild_id, now
+    ))
+    return jsonify({"ok": True, "message": "Votaciones terminadas. Los resultados se publicarán en unos segundos."})
 
 
 @app.post("/api/moty/<int:guild_id>/stop")
@@ -1370,6 +1486,50 @@ def test_moty(guild_id):
 
 
 # ── Stats ─────────────────────────────────────────────────────────────────────
+@app.get("/api/statistics/<int:guild_id>")
+@require_auth
+def get_statistics_settings(guild_id):
+    rows = run_async(_fetch(
+        "SELECT channel_id::text AS channel_id FROM statistics_excluded_channels WHERE guild_id=$1 ORDER BY channel_id",
+        guild_id,
+    ))
+    return jsonify({"guild_id": str(guild_id), "excluded_channel_ids": [row["channel_id"] for row in rows]})
+
+
+@app.post("/api/statistics/<int:guild_id>")
+@require_auth
+def save_statistics_settings(guild_id):
+    body = request.get_json(force=True) or {}
+    raw_ids = body.get("excluded_channel_ids", [])
+    if not isinstance(raw_ids, list):
+        return jsonify({"error": "La lista de canales excluidos no es válida"}), 400
+    channel_ids = sorted({str(value).strip() for value in raw_ids if str(value).strip()})
+    if len(channel_ids) > 100 or any(not value.isdigit() for value in channel_ids):
+        return jsonify({"error": "Puedes excluir hasta 100 canales y cada ID debe ser válido"}), 400
+    if not BOT_TOKEN:
+        return jsonify({"error": "Falta BOT_TOKEN en el dashboard"}), 500
+    try:
+        channels = run_async(_discord_request(
+            "GET", f"https://discord.com/api/v10/guilds/{guild_id}/channels"
+        ))
+    except RuntimeError as error:
+        return jsonify({"error": str(error)}), 502
+    allowed = {str(channel["id"]) for channel in channels if channel.get("type") in {0, 5}}
+    invalid = [channel_id for channel_id in channel_ids if channel_id not in allowed]
+    if invalid:
+        return jsonify({"error": "Uno o más canales no pertenecen a este servidor o no son de texto"}), 400
+    values = [int(channel_id) for channel_id in channel_ids]
+    run_async(_execute("DELETE FROM statistics_excluded_channels WHERE guild_id=$1", guild_id))
+    if values:
+        run_async(_execute(
+            """INSERT INTO statistics_excluded_channels (guild_id, channel_id)
+               SELECT $1, UNNEST($2::bigint[])
+               ON CONFLICT (guild_id, channel_id) DO NOTHING""",
+            guild_id, values,
+        ))
+    return jsonify({"ok": True, "excluded_channel_ids": channel_ids})
+
+
 @app.get("/api/stats/<int:guild_id>/messages")
 @require_auth
 def get_message_details(guild_id):
@@ -1380,6 +1540,10 @@ def get_message_details(guild_id):
            WHERE guild_id=$1
              AND created_at >= date_trunc('day', NOW() AT TIME ZONE 'America/Mexico_City')
                               AT TIME ZONE 'America/Mexico_City'
+             AND NOT EXISTS (
+                 SELECT 1 FROM statistics_excluded_channels x
+                 WHERE x.guild_id=message_events.guild_id AND x.channel_id=message_events.channel_id
+             )
            GROUP BY user_id ORDER BY count DESC, user_id LIMIT 25""", guild_id
     ))
     hours = run_async(_fetch(
@@ -1394,9 +1558,13 @@ def get_message_details(guild_id):
                   COALESCE(COUNT(m.id), 0)::int AS count
            FROM buckets b
            LEFT JOIN message_events m
-             ON m.guild_id=$1
+            ON m.guild_id=$1
             AND m.created_at >= (b.bucket AT TIME ZONE 'America/Mexico_City')
             AND m.created_at < ((b.bucket + INTERVAL '1 hour') AT TIME ZONE 'America/Mexico_City')
+            AND NOT EXISTS (
+                SELECT 1 FROM statistics_excluded_channels x
+                WHERE x.guild_id=m.guild_id AND x.channel_id=m.channel_id
+            )
            GROUP BY b.bucket ORDER BY b.bucket""", guild_id
     ))
     total = sum(row["count"] for row in rows)
@@ -1429,7 +1597,11 @@ def get_stats(guild_id):
         "messages_day": run_async(_fetchval("""SELECT COUNT(*) FROM message_events
             WHERE guild_id=$1
               AND created_at >= date_trunc('day', NOW() AT TIME ZONE 'America/Mexico_City')
-                               AT TIME ZONE 'America/Mexico_City'""", guild_id)),
+                               AT TIME ZONE 'America/Mexico_City'
+              AND NOT EXISTS (
+                  SELECT 1 FROM statistics_excluded_channels x
+                  WHERE x.guild_id=message_events.guild_id AND x.channel_id=message_events.channel_id
+              )""", guild_id)),
         "members_new_day": run_async(_fetchval("SELECT COUNT(*) FROM member_joins WHERE guild_id=$1 AND created_at >= NOW() - INTERVAL '24 hours'", guild_id)),
         "warns_total": run_async(_fetchval("SELECT COUNT(*) FROM warns WHERE guild_id=$1", guild_id)),
         "tickets_open": run_async(_fetchval("SELECT COUNT(*) FROM tickets WHERE guild_id=$1 AND status='open'", guild_id)),

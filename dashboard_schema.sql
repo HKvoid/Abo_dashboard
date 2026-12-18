@@ -15,10 +15,21 @@ CREATE TABLE IF NOT EXISTS message_events (
     id BIGSERIAL PRIMARY KEY,
     guild_id BIGINT NOT NULL,
     user_id BIGINT NOT NULL,
+    channel_id BIGINT,
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
+ALTER TABLE message_events ADD COLUMN IF NOT EXISTS channel_id BIGINT;
 CREATE INDEX IF NOT EXISTS idx_message_events_guild_created
     ON message_events (guild_id, created_at);
+
+CREATE TABLE IF NOT EXISTS statistics_excluded_channels (
+    guild_id BIGINT NOT NULL,
+    channel_id BIGINT NOT NULL,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    PRIMARY KEY (guild_id, channel_id)
+);
+CREATE INDEX IF NOT EXISTS idx_statistics_excluded_channels_guild
+    ON statistics_excluded_channels (guild_id);
 
 CREATE TABLE IF NOT EXISTS member_joins (
     id BIGSERIAL PRIMARY KEY,
@@ -72,6 +83,8 @@ CREATE TABLE IF NOT EXISTS question_settings (
     frequency_days INTEGER NOT NULL DEFAULT 1 CHECK (frequency_days BETWEEN 1 AND 365),
     enabled BOOLEAN NOT NULL DEFAULT FALSE,
     test_requested BOOLEAN NOT NULL DEFAULT FALSE,
+    publish_requested BOOLEAN NOT NULL DEFAULT FALSE,
+    results_requested BOOLEAN NOT NULL DEFAULT FALSE,
     image_url_1 TEXT NOT NULL DEFAULT '',
     image_url_2 TEXT NOT NULL DEFAULT '',
     image_url_3 TEXT NOT NULL DEFAULT '',
@@ -79,6 +92,8 @@ CREATE TABLE IF NOT EXISTS question_settings (
     updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 ALTER TABLE question_settings ADD COLUMN IF NOT EXISTS test_requested BOOLEAN NOT NULL DEFAULT FALSE;
+ALTER TABLE question_settings ADD COLUMN IF NOT EXISTS publish_requested BOOLEAN NOT NULL DEFAULT FALSE;
+ALTER TABLE question_settings ADD COLUMN IF NOT EXISTS results_requested BOOLEAN NOT NULL DEFAULT FALSE;
 ALTER TABLE question_settings ADD COLUMN IF NOT EXISTS image_url_1 TEXT NOT NULL DEFAULT '';
 ALTER TABLE question_settings ADD COLUMN IF NOT EXISTS image_url_2 TEXT NOT NULL DEFAULT '';
 ALTER TABLE question_settings ADD COLUMN IF NOT EXISTS image_url_3 TEXT NOT NULL DEFAULT '';
