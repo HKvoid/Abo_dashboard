@@ -190,6 +190,7 @@ body{background:radial-gradient(circle at 78% 0%,rgba(22,230,245,.07),transparen
   <nav>
     <div class="nav-label">General</div>
     <button class="nav-item active" onclick="show('overview',this)"><span>📊</span> Resumen</button>
+    <button class="nav-item" onclick="show('statistics',this)"><span>📈</span> Estadísticas</button>
     <div class="nav-label">Módulos</div>
     <button class="nav-item" onclick="show('tickets',this)"><span>🎫</span> Tickets</button>
     <button class="nav-item" onclick="show('autoroles',this)"><span>🏷️</span> Autoroles</button>
@@ -241,6 +242,30 @@ body{background:radial-gradient(circle at 78% 0%,rgba(22,230,245,.07),transparen
       </div>
     </div>
 
+    <!-- ═══ ESTADÍSTICAS ═══ -->
+    <div class="panel" id="panel-statistics">
+      <div class="section-heading">Estadísticas</div>
+      <div class="section-sub">Controla qué canales cuentan para la actividad del servidor y las gráficas de mensajes.</div>
+      <div class="card">
+        <div class="card-title">📈 Conteo de mensajes <span class="badge">EXCEPCIONES</span></div>
+        <div class="hint" style="font-size:13px;line-height:1.7;color:var(--text)">Los canales excluidos no sumarán mensajes nuevos en las estadísticas. Los mensajes registrados antes de aplicar una excepción se ocultarán de las consultas actuales cuando tengan su canal identificado. Los cambios pueden tardar hasta un minuto en reflejarse en el bot.</div>
+        <div class="form-group" style="margin-top:16px">
+          <label>Canales que no deben contar</label>
+          <select id="stats-excluded-channels" multiple size="10" style="min-height:210px"></select>
+          <div class="hint">Mantén presionada la tecla Ctrl (o ⌘ en Mac) para seleccionar varios canales.</div>
+        </div>
+        <div class="actions-bar">
+          <button class="btn btn-ghost" type="button" onclick="loadStatisticsSettings()">Descartar</button>
+          <button class="btn btn-primary" type="button" onclick="saveStatisticsSettings()">Guardar excepciones</button>
+        </div>
+        <div id="stats-excluded-summary" class="hint" style="margin-top:12px">Cargando…</div>
+      </div>
+      <div class="card">
+        <div class="card-title">Cómo funciona</div>
+        <div class="hint" style="font-size:13px;line-height:1.7;color:var(--text)">Abo registra el servidor, usuario y canal de cada mensaje. Las excepciones se aplican al contador de hoy, al detalle por usuario y a la gráfica por hora. Los comandos, tickets y demás módulos siguen funcionando con normalidad.</div>
+      </div>
+    </div>
+
     <!-- ═══ TICKETS ═══ -->
     <div class="panel" id="panel-tickets">
       <div class="section-heading">Tickets</div>
@@ -263,17 +288,17 @@ body{background:radial-gradient(circle at 78% 0%,rgba(22,230,245,.07),transparen
         <div class="form-group"><label>Imagen del embed</label><div class="upload-box"><div id="tk-panel-image-thumb" class="upload-empty">🖼️</div><div class="upload-actions"><input type="file" id="tk-panel-image-file" accept="image/png,image/jpeg,image/gif,image/webp" onchange="chooseTicketPanelImage(this)"><button class="btn btn-ghost btn-sm" type="button" onclick="removeTicketPanelImage()">Quitar imagen</button><span id="tk-panel-image-status" class="upload-status">PNG, JPG, GIF o WebP · máx. 5 MB</span></div></div><div class="hint">La imagen se guarda directamente en Neon.</div></div>
         <div class="form-group"><label>Botones de apertura</label><div id="tk-panel-buttons"></div><button class="btn btn-ghost btn-sm" type="button" onclick="addTicketPanelButton()">＋ Agregar opción</button></div>
         <label>Vista previa del panel</label><div class="ticket-preview"><div class="ticket-preview-title" id="tk-preview-title">Ayuda y soporte</div><div class="ticket-preview-desc" id="tk-preview-description"></div><img id="tk-preview-image" alt="Imagen del panel" style="display:none;max-width:100%;max-height:180px;border-radius:6px;margin:10px 0"><div class="ticket-preview-buttons" id="tk-preview-buttons"></div></div>
-        <div class="form-row"><div class="form-group"><label>Canal de publicación</label><input type="text" id="tk-publish-channel" placeholder="ID del canal de Discord"></div><div class="form-group" style="display:flex;align-items:end;gap:8px"><button class="btn btn-ghost" type="button" onclick="publishTicketPanel()">Publicar / reemplazar</button><button class="btn btn-primary" type="button" onclick="syncTicketPanel()">Actualizar en Discord</button></div></div>
+        <div class="form-row"><div class="form-group"><label>Canal de publicación</label><select id="tk-publish-channel"><option value="">Cargando canales…</option></select></div><div class="form-group" style="display:flex;align-items:end;gap:8px"><button class="btn btn-ghost" type="button" onclick="publishTicketPanel()">Publicar / reemplazar</button><button class="btn btn-primary" type="button" onclick="syncTicketPanel()">Actualizar en Discord</button></div></div>
         <div class="hint">Guarda el panel y publícalo directamente desde aquí; los botones seguirán funcionando después de reiniciar el bot.</div>
         <div class="actions-bar"><button class="btn btn-primary" onclick="saveTicketPanel()">Guardar panel</button></div>
       </div>
       <div class="card">
         <div class="card-title">⚙️ Configuración <span class="badge">ticket_config</span></div>
         <div class="form-row">
-          <div class="form-group"><label>ID de categoría</label><input type="text" id="tk-cat" placeholder="ID de la categoría Discord"></div>
-          <div class="form-group"><label>ID del rol de Staff</label><input type="text" id="tk-role" placeholder="ID del rol Staff"></div>
+          <div class="form-group"><label>Categoría de tickets</label><select id="tk-cat"><option value="">Cargando categorías…</option></select></div>
+          <div class="form-group"><label>Rol de Staff</label><select id="tk-role"><option value="">Cargando roles…</option></select></div>
         </div>
-        <div class="form-group"><label>ID del canal de registros (logs)</label><input type="text" id="tk-log" placeholder="ID del canal de logs"></div>
+        <div class="form-group"><label>Canal de registros (logs)</label><select id="tk-log"><option value="">Cargando canales…</option></select></div>
         <div class="actions-bar">
           <button class="btn btn-ghost" onclick="loadSettings()">Descartar</button>
           <button class="btn btn-primary" onclick="saveTicketConfig()">Guardar configuración</button>
@@ -442,7 +467,7 @@ body{background:radial-gradient(circle at 78% 0%,rgba(22,230,245,.07),transparen
         <div class="card-title">🛡️ Excepciones de purga AFK <span class="badge">purgaexc</span></div>
         <div id="exc-list"><div class="empty"><div class="spinner"></div></div></div>
         <div class="form-row" style="margin-top:16px">
-          <div class="form-group"><label>ID de usuario</label><input type="text" id="exc-uid" placeholder="123456789012345678"></div>
+          <div class="form-group"><label>Usuario</label><select id="exc-uid"><option value="">Cargando miembros…</option></select></div>
           <div class="form-group"><label>Razón</label><input type="text" id="exc-reason" placeholder="Staff permanente"></div>
         </div>
         <div class="actions-bar">
@@ -476,42 +501,17 @@ body{background:radial-gradient(circle at 78% 0%,rgba(22,230,245,.07),transparen
       <div class="section-heading">Preguntas</div>
       <div class="section-sub">Abo publica preguntas generadas por IA, recibe respuestas anónimas y comparte las 10 mejores.</div>
       <div class="card">
-        <div class="card-title">❓ Programación de preguntas <span class="badge">DURACIONES AUTOMÁTICAS</span></div>
+        <div class="card-title">❓ Preguntas manuales <span class="badge">BAJO DEMANDA</span></div>
         <div class="toggle-row">
-          <div class="toggle-info"><strong>Activar preguntas automáticas</strong><span>El bot generará y publicará preguntas según esta configuración</span></div>
-          <label class="toggle"><input type="checkbox" id="pq-enabled"><div class="toggle-track"></div><div class="toggle-thumb"></div></label>
+          <div class="toggle-info"><strong>Publicación bajo demanda</strong><span>Las preguntas solo se publican cuando pulsas el botón; no dependen de una hora.</span></div>
+          <span class="tag tag-open">MANUAL</span>
         </div>
         <div class="form-group" style="margin-top:16px">
           <label>Canal donde se publicarán</label>
           <select id="pq-channel"><option value="">Cargando canales…</option></select>
           <div class="hint">El canal debe ser de texto y pertenecer a este servidor.</div>
         </div>
-        <div class="form-row">
-          <div class="form-group">
-            <label>Hora de la pregunta (México)</label>
-            <input type="number" id="pq-question-hour" min="0" max="23" step="1" placeholder="12">
-          </div>
-          <div class="form-group">
-            <label>Hora de resultados (México)</label>
-            <input type="number" id="pq-results-hour" min="0" max="23" step="1" placeholder="20">
-          </div>
-        </div>
-        <div class="form-group">
-          <label>Frecuencia</label>
-          <div style="display:flex;gap:10px;align-items:center">
-            <select id="pq-frequency" style="max-width:170px">
-              <option value="1">Diario</option>
-              <option value="2">Cada 2 días</option>
-              <option value="3">Cada 3 días</option>
-              <option value="7">Cada 7 días</option>
-              <option value="14">Cada 14 días</option>
-              <option value="30">Cada 30 días</option>
-              <option value="custom">Personalizado</option>
-            </select>
-            <input type="number" id="pq-frequency-custom" min="1" max="365" step="1" placeholder="Días" style="max-width:120px;display:none">
-          </div>
-          <div class="hint">La pregunta permanecerá abierta hasta la hora de resultados configurada.</div>
-        </div>
+        <div class="card" style="margin:16px 0 0;background:var(--surface)"><div class="card-title">Control del ciclo</div><div class="hint">Publica una pregunta cuando quieras y, cuando termine la participación, pulsa el botón de resultados. Cada miembro solo puede enviar una respuesta por pregunta.</div><div class="actions-bar" style="border-top:0;padding-top:12px"><button class="btn btn-primary" type="button" onclick="publishQuestionNow()">PUBLICAR PREGUNTA AHORA</button><button id="pq-results-btn" class="btn btn-ghost" type="button" onclick="publishQuestionResultsNow()" disabled>TERMINAR Y PUBLICAR RESULTADOS</button></div></div>
         <div class="form-group">
           <label>Imágenes o GIFs del embed <span class="badge">HASTA 3 · ROTATIVOS</span></label>
           <div class="form-row">
@@ -532,7 +532,7 @@ body{background:radial-gradient(circle at 78% 0%,rgba(22,230,245,.07),transparen
             <div class="discord-preview-footer">Abo · Las mejores respuestas se publicarán después</div>
           </div></div>
         </div>
-        <div class="hint">Introduce las horas directamente en la zona horaria de Ciudad de México. Las respuestas se guardan asociadas al usuario solo para evitar duplicados; nunca se muestran nombres en los resultados.</div>
+        <div class="hint">Las respuestas son anónimas y de una sola oportunidad por persona. El formulario también lo indica claramente; nunca se muestran nombres en los resultados.</div>
         <div class="actions-bar">
           <button class="btn btn-ghost" type="button" onclick="loadQuestionSettings()">Descartar</button>
           <button class="btn btn-ghost" type="button" onclick="testQuestions()">▶ Probar ahora</button>
@@ -548,25 +548,20 @@ body{background:radial-gradient(circle at 78% 0%,rgba(22,230,245,.07),transparen
     <!-- ═══ MOTY ═══ -->
     <div class="panel" id="panel-moty">
       <div class="section-heading">MOTY</div>
-      <div class="section-sub">Member Of The Year: ciclos automáticos por horas, categorías y top 3 en cada una.</div>
+      <div class="section-sub">Member Of The Year: flujo manual por etapas, categorías y top 3 en cada una.</div>
       <div class="card">
-        <div class="card-title">🏆 Configuración de MOTY <span class="badge">DURACIONES AUTOMÁTICAS</span></div>
+        <div class="card-title">🏆 Configuración de MOTY <span class="badge">CONTROL MANUAL</span></div>
         <div class="toggle-row">
           <div class="toggle-info"><strong>Estado del MOTY</strong><span>Guardar prepara la configuración; el ciclo solo comienza al pulsar el botón de inicio.</span></div>
           <span id="moty-status" class="tag tag-closed">Sin iniciar</span>
         </div>
         <div class="form-group" style="margin-top:16px"><label>Canal de MOTY</label><select id="moty-channel"><option value="">Cargando canales…</option></select><div class="hint">Las nominaciones y votaciones se publicarán en un único panel Components V2 en este canal.</div></div>
-        <div class="form-row">
-          <div class="form-group"><label>Duración de nominaciones (horas)</label><input type="number" min="1" max="720" step="1" id="moty-duration-hours" value="72"></div>
-          <div class="form-group"><label>Después de nominaciones</label><input type="text" value="24 horas de espera" disabled></div>
-        </div>
-        <div class="form-row">
-          <div class="form-group"><label>Duración de votaciones</label><input type="text" value="72 horas (obligatorio)" disabled></div>
-          <div class="form-group"><label>Inicio del ciclo</label><input type="text" value="Al pulsar INICIAR MOTY" disabled></div>
-        </div>
-        <div class="hint">Guardar solo prepara la configuración. Al pulsar INICIAR MOTY, las nominaciones comienzan inmediatamente durante el número de horas indicado. Después Abo espera 24 horas y publica las votaciones, que permanecen abiertas exactamente 72 horas. Las horas se calculan automáticamente.</div>
-        <div class="actions-bar"><button class="btn btn-ghost" type="button" onclick="loadMoty()">Descartar</button><button class="btn btn-primary" type="button" onclick="saveMoty()">Guardar configuración</button><button class="btn btn-ghost" type="button" onclick="testMoty()">▶ Prueba (2 min por paso)</button></div>
+        <div class="hint">Guardar solo prepara el canal. Al pulsar INICIAR MOTY aparecerá inmediatamente el panel de nominaciones. Después tú decides cuándo cerrar nominaciones, iniciar las votaciones finales y terminar la votación.</div>
+        <div class="actions-bar"><button class="btn btn-ghost" type="button" onclick="loadMoty()">Descartar</button><button class="btn btn-primary" type="button" onclick="saveMoty()">Guardar configuración</button><button class="btn btn-ghost" type="button" onclick="testMoty()">▶ Prueba automática (2 min)</button></div>
         <button id="moty-start" class="btn btn-primary" type="button" onclick="startMoty()" style="display:block;width:100%;justify-content:center;padding:15px 18px;margin-top:18px;font-size:15px;letter-spacing:.04em">INICIAR MOTY</button>
+        <button id="moty-end-nominations" class="btn btn-primary" type="button" onclick="endMotyNominations()" style="display:none;width:100%;justify-content:center;padding:13px 18px;margin-top:10px">TERMINAR NOMINACIONES</button>
+        <button id="moty-start-voting" class="btn btn-primary" type="button" onclick="startMotyVoting()" style="display:none;width:100%;justify-content:center;padding:13px 18px;margin-top:10px">INICIAR VOTACIONES FINALES</button>
+        <button id="moty-end-voting" class="btn btn-primary" type="button" onclick="endMotyVoting()" style="display:none;width:100%;justify-content:center;padding:13px 18px;margin-top:10px">TERMINAR VOTACIONES</button>
         <button id="moty-stop" class="btn btn-danger" type="button" onclick="stopMoty()" style="display:none;width:100%;justify-content:center;padding:13px 18px;margin-top:10px;font-size:14px;letter-spacing:.04em">DETENER MOTY</button>
       </div>
       <div class="card">
@@ -723,7 +718,7 @@ body{background:radial-gradient(circle at 78% 0%,rgba(22,230,245,.07),transparen
 <script>
 // ── State ────────────────────────────────────────────────────────────────────
 let API = '', GUILD = '';
-const TITLES = {overview:'Resumen',tickets:'Tickets',autoroles:'Autoroles',moderation:'Moderación',warns:'Warns',questions:'Preguntas',moty:'MOTY',ia:'IA',permisos:'Permisos',prefix:'Personalizar'};
+const TITLES = {overview:'Resumen',statistics:'Estadísticas',tickets:'Tickets',autoroles:'Autoroles',moderation:'Moderación',warns:'Warns',questions:'Preguntas',moty:'MOTY',ia:'IA',permisos:'Permisos',prefix:'Personalizar'};
 let warnOffset = 0, warnTotal = 0;
 const WARN_LIMIT = 20;
 let ticketRows = [];
@@ -762,6 +757,7 @@ function show(panel, btn){
   btn.classList.add('active');
   document.getElementById('topbar-title').textContent = TITLES[panel]||panel;
   if(panel==='overview')   loadOverview();
+  if(panel==='statistics') loadStatisticsSettings();
   if(panel==='tickets')    { loadTickets(); loadTicketPanels(); }
   if(panel==='autoroles')  loadAutoroles();
   if(panel==='moderation') loadExceptions();
@@ -853,9 +849,38 @@ function loadSettings(){
     renderRoleChips('staff-chips', (s.roles_comandos||'').split(',').map(v=>v.trim()).filter(Boolean));
     renderRoleChips('scan-role-chips', (s.scan_role_ids||'').split(',').map(v=>v.trim()).filter(Boolean));
     loadConfigurableRoles();
+    loadTicketSelectors(s);
   }).catch(()=>toast('No se pudieron cargar los ajustes','error'));
 }
+function loadTicketSelectors(settings={}){
+  Promise.all([apiFetch('/api/channels/'+GUILD),apiFetch('/api/roles/'+GUILD),apiFetch('/api/members/'+GUILD)]).then(([channels,roles,members])=>{
+    const channelOptions='<option value="">— Selecciona un canal —</option>'+(channels.channels||[]).map(c=>`<option value="${esc(c.id)}">${c.category?esc(c.category)+' · ':''}#${esc(c.name)}</option>`).join('');
+    ['tk-publish-channel','tk-log'].forEach(id=>{const el=document.getElementById(id);if(el){el.innerHTML=channelOptions;el.value=String(settings[id==='tk-publish-channel'?'ticket_publish_channel_id':'ticket_log_channel_id']||'');}});
+    const categoryOptions='<option value="">— Selecciona una categoría —</option>'+(channels.categories||[]).map(c=>`<option value="${esc(c.id)}">${esc(c.name)}</option>`).join('');
+    const cat=document.getElementById('tk-cat');if(cat){cat.innerHTML=categoryOptions;cat.value=String(settings.ticket_category_id||'');}
+    const roleOptions='<option value="">— Selecciona un rol —</option>'+(roles.roles||[]).map(r=>`<option value="${esc(r.id)}">${esc(r.name)}</option>`).join('');
+    const role=document.getElementById('tk-role');if(role){role.innerHTML=roleOptions;role.value=String(settings.ticket_staff_role_id||'');}
+    const member=document.getElementById('exc-uid');if(member){member.innerHTML='<option value="">— Selecciona un miembro —</option>'+(members.members||[]).map(m=>`<option value="${esc(m.id)}">${esc(m.name)} · ${esc(m.id)}</option>`).join('');}
+  }).catch(e=>toast(e.message||'No se pudieron cargar los menús de Discord','error'));
+}
 
+function loadStatisticsSettings(){
+  Promise.all([apiFetch('/api/statistics/'+GUILD), apiFetch('/api/channels/'+GUILD)]).then(([settings, data])=>{
+    const excluded=new Set((settings.excluded_channel_ids||[]).map(String));
+    const channels=data.channels||[];
+    const select=document.getElementById('stats-excluded-channels');
+    select.innerHTML=channels.map(c=>`<option value="${esc(c.id)}" ${excluded.has(String(c.id))?'selected':''}>${c.category?esc(c.category)+' · ':''}#${esc(c.name)}</option>`).join('') || '<option disabled>No hay canales de texto</option>';
+    document.getElementById('stats-excluded-summary').textContent=`${excluded.size} canal(es) excluido(s) del conteo.`;
+  }).catch(e=>toast(e.message||'No se pudo cargar Estadísticas','error'));
+}
+function saveStatisticsSettings(){
+  const select=document.getElementById('stats-excluded-channels');
+  const excluded_channel_ids=[...select.selectedOptions].map(option=>option.value);
+  apiFetch('/api/statistics/'+GUILD,{method:'POST',body:JSON.stringify({excluded_channel_ids})}).then(d=>{
+    document.getElementById('stats-excluded-summary').textContent=`${(d.excluded_channel_ids||[]).length} canal(es) excluido(s) del conteo.`;
+    toast('Excepciones de estadísticas guardadas ✅');
+  }).catch(e=>toast(e.message||'No se pudieron guardar las excepciones','error'));
+}
 function updateQuestionPreview(){
   const urls=[1,2,3].map(i=>document.getElementById('pq-image-url-'+i)?.value.trim()||'');
   const img=document.getElementById('pq-preview-image');
@@ -864,17 +889,10 @@ function updateQuestionPreview(){
 }
 function loadQuestionSettings(){
   Promise.all([apiFetch('/api/questions/'+GUILD), loadQuestionChannels()]).then(([s])=>{
-    setCheck('pq-enabled', !!s.enabled);
     setVal('pq-channel', s.channel_id||'');
-    setVal('pq-question-hour', s.question_hour ?? 12);
-    setVal('pq-results-hour', s.results_hour ?? 20);
     [1,2,3].forEach(i=>setVal('pq-image-url-'+i, s['image_url_'+i]||''));
-    const frequency=String(s.frequency_days||1);
-    const select=document.getElementById('pq-frequency');
-    const known=[...select.options].some(o=>o.value===frequency && o.value!=='custom');
-    select.value=known?frequency:'custom';
-    setVal('pq-frequency-custom', known?'':frequency);
-    document.getElementById('pq-frequency-custom').style.display=known?'none':'block';
+    const resultsButton=document.getElementById('pq-results-btn');
+    if(resultsButton) resultsButton.disabled=!s.active_question;
     updateQuestionPreview();
   }).catch(()=>toast('No se pudo cargar la configuración de Preguntas','error'));
 }
@@ -889,19 +907,21 @@ function loadQuestionChannels(){
   });
 }
 function saveQuestionSettings(){
-  const select=getVal('pq-frequency');
-  const frequency=select==='custom'?getVal('pq-frequency-custom'):select;
-  const hour=Number(getVal('pq-question-hour')), resultHour=Number(getVal('pq-results-hour')), days=Number(frequency);
   const imageUrls=[1,2,3].map(i=>getVal('pq-image-url-'+i).trim());
   if(!/^\d{17,20}$/.test(getVal('pq-channel').trim())){toast('Selecciona un canal válido','error');return;}
-  if(!Number.isInteger(hour)||hour<0||hour>23||!Number.isInteger(resultHour)||resultHour<0||resultHour>23){toast('Las horas deben estar entre 00 y 23','error');return;}
-  if(!Number.isInteger(days)||days<1||days>365){toast('La frecuencia debe estar entre 1 y 365 días','error');return;}
   if(imageUrls.some(url=>url && !/^https?:\/\/[^\s]{1,990}$/i.test(url))){toast('Cada imagen o GIF debe ser una URL http:// o https:// válida','error');return;}
   apiFetch('/api/questions/'+GUILD,{method:'POST',body:JSON.stringify({
-    enabled:getCheck('pq-enabled'), channel_id:getVal('pq-channel').trim(), question_hour:hour,
-    results_hour:resultHour, frequency_days:days,
+    enabled:false, channel_id:getVal('pq-channel').trim(), question_hour:12,
+    results_hour:20, frequency_days:1,
     image_url_1:imageUrls[0], image_url_2:imageUrls[1], image_url_3:imageUrls[2],
   })}).then(()=>toast('Configuración de Preguntas guardada ✅')).catch(e=>toast(e.message||'No se pudo guardar','error'));
+}
+function publishQuestionNow(){
+  if(!getVal('pq-channel').trim()){toast('Selecciona un canal y guarda la configuración primero','error');return;}
+  apiFetch('/api/questions/'+GUILD+'/publish',{method:'POST'}).then(d=>{toast(d.message||'Pregunta solicitada ✅');setTimeout(loadQuestionSettings,1200);}).catch(e=>toast(e.message||'No se pudo publicar','error'));
+}
+function publishQuestionResultsNow(){
+  apiFetch('/api/questions/'+GUILD+'/results',{method:'POST'}).then(d=>{toast(d.message||'Resultados solicitados ✅');setTimeout(loadQuestionSettings,1200);}).catch(e=>toast(e.message||'No se pudieron publicar los resultados','error'));
 }
 function testQuestions(){
   if(!getVal('pq-channel').trim()){toast('Selecciona un canal y guarda la configuración primero','error');return;}
@@ -913,19 +933,22 @@ function testQuestions(){
 function loadMoty(){
   Promise.all([apiFetch('/api/moty/'+GUILD),loadQuestionChannels()]).then(([d])=>{
     setVal('moty-channel',d.channel_id||'');
-    setVal('moty-duration-hours',d.nomination_duration_hours||72);
     const status=document.getElementById('moty-status'), start=document.getElementById('moty-start');
-    const stop=document.getElementById('moty-stop');
-    if(d.enabled){status.textContent='En curso';status.className='tag tag-open';start.disabled=true;start.textContent='MOTY EN CURSO';stop.style.display='block';}
-    else{status.textContent='Sin iniciar';status.className='tag tag-closed';start.disabled=false;start.textContent='INICIAR MOTY';stop.style.display='none';}
+    const stop=document.getElementById('moty-stop'), endN=document.getElementById('moty-end-nominations'), startV=document.getElementById('moty-start-voting'), endV=document.getElementById('moty-end-voting');
+    const active=(d.events||[]).find(ev=>['nominations','between','voting'].includes(ev.status));
+    [endN,startV,endV].forEach(button=>{if(button)button.style.display='none';});
+    if(d.enabled && active){
+      status.textContent=active.status==='nominations'?'Nominaciones activas':active.status==='between'?'Listo para votar':'Votación activa'; status.className='tag tag-open'; start.disabled=true; start.textContent='MOTY EN CURSO'; stop.style.display='block';
+      if(active.status==='nominations') endN.style.display='block';
+      if(active.status==='between') startV.style.display='block';
+      if(active.status==='voting') endV.style.display='block';
+    } else {status.textContent='Sin iniciar';status.className='tag tag-closed';start.disabled=false;start.textContent='INICIAR MOTY';stop.style.display='none';}
     renderMotyResults(d.events||[]);
   }).catch(e=>toast(e.message||'No se pudo cargar MOTY','error'));
 }
 function saveMoty(){
-  const duration=Number.parseInt(getVal('moty-duration-hours').trim(),10);
-  const data={channel_id:getVal('moty-channel').trim(),nomination_duration_hours:duration};
+  const data={channel_id:getVal('moty-channel').trim()};
   if(!/^\d{17,20}$/.test(data.channel_id)){toast('Selecciona un canal válido','error');return;}
-  if(!Number.isInteger(duration)||duration<1||duration>720){toast('La duración debe estar entre 1 y 720 horas','error');return;}
   apiFetch('/api/moty/'+GUILD,{method:'POST',body:JSON.stringify(data)}).then(()=>{toast('Configuración guardada. Pulsa INICIAR MOTY para comenzar.');loadMoty();}).catch(e=>toast(e.message||'No se pudo guardar MOTY','error'));
 }
 function startMoty(){
@@ -935,6 +958,18 @@ function startMoty(){
 function stopMoty(){
   if(!confirm('¿Detener el MOTY activo? Se cerrará el ciclo actual, pero se conservarán sus nominaciones, candidatos y votos.'))return;
   apiFetch('/api/moty/'+GUILD+'/stop',{method:'POST'}).then(d=>{toast(d.message||'MOTY detenido');loadMoty();}).catch(e=>toast(e.message||'No se pudo detener MOTY','error'));
+}
+function endMotyNominations(){
+  if(!confirm('¿Terminar las nominaciones? Después podrás iniciar las votaciones finales.'))return;
+  apiFetch('/api/moty/'+GUILD+'/end-nominations',{method:'POST'}).then(d=>{toast(d.message||'Nominaciones terminadas');loadMoty();}).catch(e=>toast(e.message||'No se pudieron terminar las nominaciones','error'));
+}
+function startMotyVoting(){
+  if(!confirm('¿Iniciar las votaciones finales ahora?'))return;
+  apiFetch('/api/moty/'+GUILD+'/start-voting',{method:'POST'}).then(d=>{toast(d.message||'Votaciones iniciadas');loadMoty();}).catch(e=>toast(e.message||'No se pudieron iniciar las votaciones','error'));
+}
+function endMotyVoting(){
+  if(!confirm('¿Terminar las votaciones y publicar los resultados?'))return;
+  apiFetch('/api/moty/'+GUILD+'/end-voting',{method:'POST'}).then(d=>{toast(d.message||'Votaciones terminadas');loadMoty();}).catch(e=>toast(e.message||'No se pudieron terminar las votaciones','error'));
 }
 function testMoty(){
   const channel=getVal('moty-channel').trim();
@@ -952,10 +987,6 @@ function renderMotyResults(events){
     return `<div style="margin:14px 0 22px"><div style="display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:8px"><strong>MOTY #${esc(ev.id)}</strong><span class="tag tag-${['finished','cancelled'].includes(ev.status)?'closed':'open'}">${status[ev.status]||esc(ev.status)}</span></div>${cats.map(cat=>{const winners=cat.rows.filter(c=>c.winner);return `<div style="margin:12px 0"><div style="margin-bottom:6px"><strong>${esc(cat.name)}</strong> <span class="badge">TOP 3</span>${winners.length?` <span class="badge" style="background:rgba(254,222,92,.18);color:var(--yellow)">GANADOR${winners.length>1?'ES':''}: ${winners.map(c=>esc(c.user_name||c.nominee_id)).join(', ')}</span>`:''}</div>${cat.rows.length?`<div style="overflow-x:auto"><table><thead><tr><th>Posición</th><th>Usuario</th><th>Nominaciones</th><th>Votos</th></tr></thead><tbody>${cat.rows.map(c=>`<tr><td>#${c.rank}</td><td>${c.avatar?`<img src="${esc(c.avatar)}" alt="" style="width:22px;height:22px;border-radius:50%;vertical-align:middle;margin-right:6px">`:''}<strong>${esc(c.user_name||'Usuario desconocido')}</strong><br><code>${esc(c.nominee_id)}</code>${c.winner?' <span class="badge" style="background:rgba(254,222,92,.18);color:var(--yellow)">GANADOR</span>':''}</td><td>${c.nomination_count}</td><td><b>${c.vote_count}</b></td></tr>`).join('')}</tbody></table></div>`:'<div class="empty">Aún no hay finalistas o nominaciones en esta categoría</div>'}</div>`}).join('')}</div>`;
   }).join('');
 }
-document.getElementById('pq-frequency')?.addEventListener('change', function(){
-  document.getElementById('pq-frequency-custom').style.display=this.value==='custom'?'block':'none';
-});
-
 function saveTicketConfig(){
   const data = {
     ticket_category_id: getVal('tk-cat'),
@@ -1001,7 +1032,7 @@ function saveTicketPanel(){
     return panelId;
   }).then(panelId=>loadTicketPanels(panelId).then(()=>toast('Panel guardado ✅'))).catch(e=>toast(e.message||'No se pudo guardar el panel','error'));
 }
-function publishTicketPanel(){ const id=getVal('tk-panel-select'), channel=getVal('tk-publish-channel').trim(); if(!id||!channel){toast('Guarda/selecciona un panel y escribe el ID del canal','error');return;} apiFetch(`/api/ticket-panels/${GUILD}/${id}/publish`,{method:'POST',body:JSON.stringify({channel_id:channel})}).then(()=>loadTicketPanels(id).then(()=>toast('Panel publicado en Discord ✅'))).catch(e=>toast(e.message||'No se pudo publicar','error')); }
+function publishTicketPanel(){ const id=getVal('tk-panel-select'), channel=getVal('tk-publish-channel').trim(); if(!id||!channel){toast('Guarda/selecciona un panel y elige un canal','error');return;} apiFetch(`/api/ticket-panels/${GUILD}/${id}/publish`,{method:'POST',body:JSON.stringify({channel_id:channel})}).then(()=>loadTicketPanels(id).then(()=>toast('Panel publicado en Discord ✅'))).catch(e=>toast(e.message||'No se pudo publicar','error')); }
 function syncTicketPanel(){ const id=getVal('tk-panel-select'); if(!id){toast('Selecciona un panel publicado','error');return;} apiFetch(`/api/ticket-panels/${GUILD}/${id}/sync`,{method:'POST'}).then(()=>toast('Panel actualizado en Discord ✅')).catch(e=>toast(e.message||'No se pudo actualizar','error')); }
 
 function setTicketPanelImage(url){
@@ -1169,7 +1200,7 @@ function loadExceptions(){
 function addException(){
   const uid    = getVal('exc-uid').trim();
   const reason = getVal('exc-reason').trim() || 'Agregado desde dashboard';
-  if(!/^\d{15,20}$/.test(uid)){ toast('ID de usuario inválido','error'); return; }
+  if(!/^\d{15,20}$/.test(uid)){ toast('Selecciona un usuario válido','error'); return; }
   apiFetch('/api/purge-exceptions/'+GUILD, {method:'POST', body:JSON.stringify({user_id:uid, razon:reason})})
     .then(()=>{ toast('Excepción agregada ✅'); setVal('exc-uid',''); setVal('exc-reason',''); loadExceptions(); })
     .catch(()=>toast('Error al agregar','error'));
