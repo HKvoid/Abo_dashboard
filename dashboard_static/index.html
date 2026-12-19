@@ -968,7 +968,7 @@ function startMotyVoting(){
   apiFetch('/api/moty/'+GUILD+'/start-voting',{method:'POST'}).then(d=>{toast(d.message||'Votaciones iniciadas');loadMoty();}).catch(e=>toast(e.message||'No se pudieron iniciar las votaciones','error'));
 }
 function endMotyVoting(){
-  if(!confirm('¿Terminar las votaciones y publicar los resultados?'))return;
+  if(!confirm('¿Terminar las votaciones? Los resultados quedarán solo en el dashboard y Abo enviará un mensaje de buena suerte.'))return;
   apiFetch('/api/moty/'+GUILD+'/end-voting',{method:'POST'}).then(d=>{toast(d.message||'Votaciones terminadas');loadMoty();}).catch(e=>toast(e.message||'No se pudieron terminar las votaciones','error'));
 }
 function testMoty(){
@@ -977,7 +977,7 @@ function testMoty(){
   if(!confirm('Se publicarán mensajes de prueba en este canal. Nominaciones: 2 min; espera: 2 min; votación: 2 min. ¿Continuar?'))return;
   apiFetch('/api/moty/'+GUILD+'/test',{method:'POST',body:JSON.stringify({channel_id:channel})}).then(d=>{toast(d.message||'Prueba iniciada ✅');loadMoty();}).catch(e=>toast(e.message||'No se pudo iniciar la prueba','error'));
 }
-const MOTY_CATEGORIES=[['amigable','Más amigable'],['gracioso','Más gracioso'],['mejor_miembro','MEJOR MIEMBRO DEL SERVIDOR']];
+const MOTY_CATEGORIES=[['mejor_miembro','MEJOR MIEMBRO DEL AÑO'],['amigable','Más amigable'],['gracioso','Más gracioso']];
 function renderMotyResults(events){
   const el=document.getElementById('moty-results');
   if(!events.length){el.innerHTML='<div class="empty">Todavía no hay eventos MOTY configurados</div>';return;}
