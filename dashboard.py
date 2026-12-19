@@ -98,7 +98,7 @@ async def _init_pool_inner():
     _pool = await asyncpg.create_pool(
         dsn=_normalize_dsn(DATABASE_URL),
         ssl="require",
-        min_size=1, max_size=4,
+        min_size=0, max_size=2,
         command_timeout=20,
         statement_cache_size=0,
     )
