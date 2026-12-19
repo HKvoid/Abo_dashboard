@@ -219,7 +219,7 @@ body{background:radial-gradient(circle at 78% 0%,rgba(22,230,245,.07),transparen
     <!-- ═══ RESUMEN ═══ -->
     <div class="panel active" id="panel-overview">
       <div class="overview-hero">
-        <div></div>
+        <div><div class="eyebrow">CENTRO DE CONTROL</div><div class="section-heading">Resumen del servidor</div><div class="section-sub">Consulta el estado de tu comunidad y accede rápidamente a las funciones principales de Abo.</div></div>
         <button class="btn btn-primary hero-action" onclick="show('tickets',document.querySelector('.nav-item[onclick*=\"tickets\"]'))">＋ Configuración rápida</button>
       </div>
       <div class="stats-row overview-stats">
@@ -233,7 +233,7 @@ body{background:radial-gradient(circle at 78% 0%,rgba(22,230,245,.07),transparen
         <div class="card"><div class="card-title">🕒 Últimos eventos</div><div id="ov-feed"><div class="spinner"></div></div></div>
       </div>
       <div class="community-lower-grid">
-        <div class="card quick-card"><div class="card-title"><span>✦</span> Configuración rápida</div><div class="quick-actions"><button type="button" onclick="show('tickets',document.querySelector('.nav-item[onclick*=\"tickets\"]'))"><b>🎫 Tickets</b><small>Organiza las solicitudes de soporte</small><span>›</span></button><button type="button" onclick="show('autoroles',document.querySelector('.nav-item[onclick*=\"autoroles\"]'))"><b>🏷️ Autoroles</b><small>Automatiza la bienvenida y los roles</small><span>›</span></button><button type="button" onclick="show('moderation',document.querySelector('.nav-item[onclick*=\"moderation\"]'))"><b>🛡️ Moderación</b><small>Protege tu comunidad con reglas claras</small><span>›</span></button></div></div>
+        <div class="card quick-card"><div class="card-title"><span>✦</span> Acciones rápidas</div><div class="quick-actions"><button type="button" onclick="show('questions',document.querySelector('.nav-item[onclick*=\"questions\"]'))"><b>❓ Publicar pregunta</b><small>Comparte una pregunta con el servidor</small><span>›</span></button><button type="button" onclick="show('moty',document.querySelector('.nav-item[onclick*=\"moty\"]'))"><b>🏆 Abrir MOTY</b><small>Administra nominaciones y votaciones</small><span>›</span></button><button type="button" onclick="show('statistics',document.querySelector('.nav-item[onclick*=\"statistics\"]'))"><b>📈 Ver estadísticas</b><small>Consulta la actividad de la comunidad</small><span>›</span></button></div></div>
         <div class="card bot-health-card" id="bot-activity-card"><div class="card-title"><span>♥</span> Salud de Abo <span class="card-link">Ver detalles ›</span></div><div class="health-status"><span class="status-dot"></span><div><strong id="st-bot-online">En línea</strong><small>El bot está conectado y listo para ayudarte.</small></div></div><div id="bot-activity" class="bot-metrics hint">Cargando estado…</div></div>
       </div>
       <div class="card">
