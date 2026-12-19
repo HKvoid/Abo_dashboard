@@ -21,6 +21,8 @@ CREATE TABLE IF NOT EXISTS message_events (
 ALTER TABLE message_events ADD COLUMN IF NOT EXISTS channel_id BIGINT;
 CREATE INDEX IF NOT EXISTS idx_message_events_guild_created
     ON message_events (guild_id, created_at);
+CREATE INDEX IF NOT EXISTS idx_message_events_created
+    ON message_events (created_at);
 
 CREATE TABLE IF NOT EXISTS statistics_excluded_channels (
     guild_id BIGINT NOT NULL,
@@ -39,6 +41,8 @@ CREATE TABLE IF NOT EXISTS member_joins (
 );
 CREATE INDEX IF NOT EXISTS idx_member_joins_guild_created
     ON member_joins (guild_id, created_at);
+CREATE INDEX IF NOT EXISTS idx_member_joins_created
+    ON member_joins (created_at);
 
 CREATE TABLE IF NOT EXISTS warns (
     id BIGSERIAL PRIMARY KEY,
