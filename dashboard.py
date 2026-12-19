@@ -1429,7 +1429,7 @@ def end_moty_voting(guild_id):
     run_async(_execute(
         "UPDATE moty_settings SET voting_end=$2, updated_at=NOW() WHERE guild_id=$1", guild_id, now
     ))
-    return jsonify({"ok": True, "message": "Votaciones terminadas. Los resultados se publicarán en unos segundos."})
+    return jsonify({"ok": True, "message": "Votaciones terminadas. Abo enviará un mensaje de buena suerte y los resultados quedarán disponibles solo en el dashboard."})
 
 
 @app.post("/api/moty/<int:guild_id>/stop")
