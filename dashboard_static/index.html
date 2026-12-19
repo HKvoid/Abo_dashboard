@@ -108,6 +108,7 @@ tr:last-child td{border-bottom:none}
 .upload-empty{width:96px;height:64px;display:grid;place-items:center;background:var(--card);border:1px solid var(--border);border-radius:6px;font-size:24px;color:var(--muted)}
 .upload-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.upload-status{font-size:12px;color:var(--muted)}
 .ticket-preview{background:#2b2d31;border:1px solid #3f4147;border-radius:10px;padding:18px;margin:12px 0}
+.ticket-components-preview{background:#313338;border:1px solid #1e1f22;border-radius:10px;padding:14px;overflow:hidden}.ticket-components-head{border-left:4px solid #b5fdff;padding:2px 12px 10px}.ticket-components-head .ticket-preview-title{color:#f2f3f5}.ticket-components-section{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 12px;margin-top:7px;background:#2b2d31;border:1px solid #3f4147;border-radius:7px}.ticket-components-section-text{min-width:0;color:#dbdee1;font-size:12px}.ticket-components-section-text strong{display:block;color:#f2f3f5;font-size:13px;margin-bottom:2px}.ticket-components-section .ticket-preview-button{flex:none}
 .ticket-preview-title{font-size:15px;font-weight:700;margin-bottom:6px}.ticket-preview-desc{white-space:pre-wrap;color:#dbdee1;margin-bottom:14px}
 .ticket-preview-buttons{display:flex;gap:8px;flex-wrap:wrap}.ticket-preview-button{background:#4e5058;color:#f2f3f5;border:0;border-radius:5px;padding:8px 12px;font:600 12px Inter,sans-serif}.ticket-preview-button.style-success{background:#248046}.ticket-preview-button.style-danger{background:#da373c}.ticket-preview-button.style-primary{background:#5865f2}
 .discord-embed-preview{display:flex;overflow:hidden;padding:0;background:#313338;border:1px solid #1e1f22;border-radius:8px;box-shadow:0 1px 2px rgba(0,0,0,.25)}
@@ -287,7 +288,7 @@ body{background:radial-gradient(circle at 78% 0%,rgba(22,230,245,.07),transparen
         <div class="form-group"><label>Descripción</label><textarea id="tk-panel-description" maxlength="1000" placeholder="Cuéntanos cómo podemos ayudarte…" oninput="updateTicketPreview()">Selecciona una opción para crear un ticket. Nuestro equipo te atenderá pronto.</textarea></div>
         <div class="form-group"><label>Imagen del embed</label><div class="upload-box"><div id="tk-panel-image-thumb" class="upload-empty">🖼️</div><div class="upload-actions"><input type="file" id="tk-panel-image-file" accept="image/png,image/jpeg,image/gif,image/webp" onchange="chooseTicketPanelImage(this)"><button class="btn btn-ghost btn-sm" type="button" onclick="removeTicketPanelImage()">Quitar imagen</button><span id="tk-panel-image-status" class="upload-status">PNG, JPG, GIF o WebP · máx. 5 MB</span></div></div><div class="hint">La imagen se guarda directamente en Neon.</div></div>
         <div class="form-group"><label>Botones de apertura</label><div id="tk-panel-buttons"></div><button class="btn btn-ghost btn-sm" type="button" onclick="addTicketPanelButton()">＋ Agregar opción</button></div>
-        <label>Vista previa del panel</label><div class="ticket-preview"><div class="ticket-preview-title" id="tk-preview-title">Ayuda y soporte</div><div class="ticket-preview-desc" id="tk-preview-description"></div><img id="tk-preview-image" alt="Imagen del panel" style="display:none;max-width:100%;max-height:180px;border-radius:6px;margin:10px 0"><div class="ticket-preview-buttons" id="tk-preview-buttons"></div></div>
+        <label>Vista previa del panel</label><div class="ticket-components-preview"><div class="ticket-components-head"><div class="ticket-preview-title" id="tk-preview-title">Ayuda y soporte</div><div class="ticket-preview-desc" id="tk-preview-description"></div></div><img id="tk-preview-image" alt="Imagen del panel" style="display:none;max-width:100%;max-height:180px;border-radius:6px;margin:10px 0"><div id="tk-preview-buttons"></div></div>
         <div class="form-row"><div class="form-group"><label>Canal de publicación</label><select id="tk-publish-channel"><option value="">Cargando canales…</option></select></div><div class="form-group" style="display:flex;align-items:end;gap:8px"><button class="btn btn-ghost" type="button" onclick="publishTicketPanel()">Publicar / reemplazar</button><button class="btn btn-primary" type="button" onclick="syncTicketPanel()">Actualizar en Discord</button></div></div>
         <div class="hint">Guarda el panel y publícalo directamente desde aquí; los botones seguirán funcionando después de reiniciar el bot.</div>
         <div class="actions-bar"><button class="btn btn-primary" onclick="saveTicketPanel()">Guardar panel</button></div>
@@ -364,8 +365,8 @@ body{background:radial-gradient(circle at 78% 0%,rgba(22,230,245,.07),transparen
           <div class="form-group">
             <label>Color del embed (hex)</label>
             <div style="display:flex;gap:8px;align-items:center">
-              <input type="color" id="ar-color-picker" value="#5865f2" oninput="syncColorHex()" style="width:48px;height:36px;padding:2px;border-radius:6px;border:1px solid var(--border);background:var(--surface);cursor:pointer">
-              <input type="text" id="ar-color-hex" value="#5865f2" maxlength="7" placeholder="#5865f2" oninput="syncColorPicker()" style="flex:1">
+              <input type="color" id="ar-color-picker" value="#b5fdff" oninput="syncColorHex()" style="width:48px;height:36px;padding:2px;border-radius:6px;border:1px solid var(--border);background:var(--surface);cursor:pointer">
+              <input type="text" id="ar-color-hex" value="#b5fdff" maxlength="7" placeholder="#b5fdff" oninput="syncColorPicker()" style="flex:1">
             </div>
           </div>
         </div>
@@ -523,9 +524,9 @@ body{background:radial-gradient(circle at 78% 0%,rgba(22,230,245,.07),transparen
         </div>
         <label style="margin-top:12px;display:block">Vista previa del embed</label>
         <div class="ticket-preview">
-          <div class="discord-embed-preview"><div class="discord-embed-accent" style="background:#57f287"></div><div class="discord-embed-content">
-            <div class="discord-preview-author">❓ <b>Abo · Pregunta del día</b></div>
-            <div class="ticket-preview-title">Pregunta del día</div>
+          <div class="discord-embed-preview"><div class="discord-embed-accent" style="background:#b5fdff"></div><div class="discord-embed-content">
+            <div class="discord-preview-author">❓ <b>Abo · Pregunta</b></div>
+            <div class="ticket-preview-title">Pregunta</div>
             <div class="ticket-preview-desc">¿Cuál es tu juego favorito y por qué?</div>
             <img id="pq-preview-image" alt="Vista previa de imagen">
             <div class="ticket-preview-buttons"><button class="ticket-preview-button" type="button">Responder</button></div>
@@ -541,7 +542,7 @@ body{background:radial-gradient(circle at 78% 0%,rgba(22,230,245,.07),transparen
       </div>
       <div class="card">
         <div class="card-title">Cómo funciona</div>
-          <div class="hint" style="font-size:13px;line-height:1.7;color:var(--text)">A la hora configurada, Abo genera una pregunta sobre un tema variado y la publica como embed. Los miembros pulsan <b>Responder</b> y escriben su respuesta en un formulario privado. A la hora de resultados, la IA evalúa creatividad, relevancia, originalidad y respeto, y Abo publica las 10 mejores respuestas sin revelar quién las escribió.</div>
+          <div class="hint" style="font-size:13px;line-height:1.7;color:var(--text)">Cuando pulses <b>PUBLICAR PREGUNTA AHORA</b>, Abo genera una pregunta sobre un tema variado y la publica como embed. Los miembros pulsan <b>Responder</b> y escriben su respuesta una sola vez en un formulario privado. Cuando pulses <b>TERMINAR Y PUBLICAR RESULTADOS</b>, la IA evalúa creatividad, relevancia, originalidad y respeto, y Abo publica las 10 mejores respuestas sin revelar quién las escribió.</div>
       </div>
     </div>
 
@@ -977,7 +978,7 @@ function testMoty(){
   if(!confirm('Se publicarán mensajes de prueba en este canal. Nominaciones: 2 min; espera: 2 min; votación: 2 min. ¿Continuar?'))return;
   apiFetch('/api/moty/'+GUILD+'/test',{method:'POST',body:JSON.stringify({channel_id:channel})}).then(d=>{toast(d.message||'Prueba iniciada ✅');loadMoty();}).catch(e=>toast(e.message||'No se pudo iniciar la prueba','error'));
 }
-const MOTY_CATEGORIES=[['mejor_miembro','MEJOR MIEMBRO DEL AÑO'],['amigable','Más amigable'],['gracioso','Más gracioso']];
+  const MOTY_CATEGORIES=[['mejor_miembro','MEJOR MIEMBRO DEL SERVIDOR'],['amigable','Más amigable'],['gracioso','Más gracioso']];
 function renderMotyResults(events){
   const el=document.getElementById('moty-results');
   if(!events.length){el.innerHTML='<div class="empty">Todavía no hay eventos MOTY configurados</div>';return;}
@@ -1316,7 +1317,7 @@ function updateTicketPreview(){
   document.getElementById('tk-preview-description').textContent=getVal('tk-panel-description')||'Selecciona una opción para crear un ticket.';
   const image=document.getElementById('tk-preview-image'), url=ticketPanelImageUrl;
   image.src=url; image.style.display=/^https?:\/\//i.test(url)?'block':'none';
-  document.getElementById('tk-preview-buttons').innerHTML=readTicketPanelButtons().map(b=>`<button class="ticket-preview-button style-${b.style}" type="button">${esc(b.emoji)} &nbsp; ${esc(b.label)}</button>`).join('');
+  document.getElementById('tk-preview-buttons').innerHTML=readTicketPanelButtons().map(b=>`<div class="ticket-components-section"><div class="ticket-components-section-text"><strong>${esc(b.label)}</strong><span>Pulsa el botón para abrir un ticket.</span></div><button class="ticket-preview-button style-${b.style}" type="button">${esc(b.emoji)} &nbsp; ${esc(b.label)}</button></div>`).join('');
 }
 
 
@@ -1382,7 +1383,7 @@ function selectAutorolePanel(){
   document.getElementById('ar-image').value = panel.image_url || '';
   document.getElementById('ar-single-choice').checked = !!panel.single_choice;
   document.getElementById('ar-required-role').innerHTML = '<option value="">— Cualquiera puede usarlo —</option>' + buildRoleOptions(panel.required_role_id).replace('<option value="">— Elige un rol —</option>', '');
-  const hex = '#' + (panel.color||5793266).toString(16).padStart(6,'0');
+  const hex = '#' + (panel.color||11927039).toString(16).padStart(6,'0');
   document.getElementById('ar-color-picker').value = hex;
   document.getElementById('ar-color-hex').value = hex;
   renderArButtons(panel.buttons || []);
@@ -1399,8 +1400,8 @@ function newAutorolePanel(notify=true){
   document.getElementById('ar-image').value = '';
   document.getElementById('ar-single-choice').checked = false;
   document.getElementById('ar-required-role').innerHTML = '<option value="">— Cualquiera puede usarlo —</option>' + arRoles.map(r=>`<option value="${r.id}">${esc(r.name)}</option>`).join('');
-  document.getElementById('ar-color-picker').value = '#5865f2';
-  document.getElementById('ar-color-hex').value = '#5865f2';
+  document.getElementById('ar-color-picker').value = '#b5fdff';
+  document.getElementById('ar-color-hex').value = '#b5fdff';
   renderArButtons([]);
   updateAutorolePreview();
   if(notify) toast('Nuevo panel listo');
@@ -1412,7 +1413,7 @@ function saveAutorolePanel(){
   if(!name){ toast('El nombre es obligatorio','error'); return; }
   if(!title){ toast('El título es obligatorio','error'); return; }
   const hex = document.getElementById('ar-color-hex').value.replace('#','');
-  const color = parseInt(hex, 16) || 5793266;
+  const color = parseInt(hex, 16) || 11927039;
   const buttons = readArButtons();
   const renderedRows = document.querySelectorAll('#ar-buttons-list .ticket-button-row').length;
   if(renderedRows > buttons.length){
@@ -1484,7 +1485,7 @@ function updateAutorolePreview(){
   document.getElementById('ar-preview-title').textContent = document.getElementById('ar-title').value || '—';
   document.getElementById('ar-preview-desc').textContent  = document.getElementById('ar-description').value;
   const rawColor = document.getElementById('ar-color-hex').value.trim();
-  const color = /^#?[0-9a-f]{6}$/i.test(rawColor) ? (rawColor.startsWith('#')?rawColor:'#'+rawColor) : '#5865f2';
+  const color = /^#?[0-9a-f]{6}$/i.test(rawColor) ? (rawColor.startsWith('#')?rawColor:'#'+rawColor) : '#b5fdff';
   document.getElementById('ar-preview-accent').style.background = color;
   const imgUrl = document.getElementById('ar-image').value.trim();
   const img = document.getElementById('ar-preview-image');
