@@ -149,8 +149,9 @@ async def _execute(q, *a):
 # ── Helpers ───────────────────────────────────────────────────────────────────
 # Los IDs de Discord (64 bits) superan 2^53: JavaScript los redondea si viajan como
 # número JSON. Se envían siempre como texto.
-_ID_FIELDS = ("user_id", "moderator_id", "opener_id", "claimed_by", "closed_by",
-              "channel_id", "message_id", "added_by")
+_ID_FIELDS = ("id", "guild_id", "user_id", "moderator_id", "opener_id", "claimed_by", "closed_by",
+              "channel_id", "message_id", "added_by", "role_id", "required_role_id",
+              "panel_id", "question_id", "event_id", "candidate_id", "nominee_id")
 
 
 def _ids_as_str(d):
@@ -693,17 +694,31 @@ def delete_ticket_panel_image(guild_id, panel_id):
 
 # ── Publicación de paneles de tickets desde el dashboard ─────────────────────
 def _discord_message_payload(panel, buttons):
-    button_payloads = [{
-        "type": 2, "style": {"primary":1,"secondary":2,"success":3,"danger":4}.get(b.get("style"),2),
-        "label": b["label"], "emoji": ({"name": b["emoji"]} if b.get("emoji") else None),
-        "custom_id": f"abo:ticket:panel:{panel['id']}:button:{i}"
-    } for i,b in enumerate(buttons)]
-    button_payloads = [{k:v for k,v in x.items() if v is not None} for x in button_payloads]
-    components = [{"type": 1, "components": button_payloads[i:i+5]} for i in range(0, len(button_payloads), 5)]
-    payload = {"embeds":[{"title": panel["title"][:256], "description": panel["description"][:4096], "color": 0x5865F2}], "components":components}
+    style_map = {"primary": 1, "secondary": 2, "success": 3, "danger": 4}
+    children = [{"type": 10, "content": f"# {panel['title'][:256]}"}]
+    if panel.get("description"):
+        children.append({"type": 10, "content": panel["description"][:4096]})
+    children.append({"type": 14, "divider": True, "spacing": 1})
+    for i, button in enumerate(buttons[:10]):
+        button_payload = {
+            "type": 2,
+            "style": style_map.get(button.get("style"), 2),
+            "label": button["label"],
+            "custom_id": f"abo:ticket:panel:{panel['id']}:button:{i}",
+        }
+        if button.get("emoji"):
+            button_payload["emoji"] = {"name": button["emoji"]}
+        children.append({
+            "type": 9,
+            "components": [{"type": 10, "content": f"**{button['label']}**\nPulsa el botón para abrir un ticket."}],
+            "accessory": button_payload,
+        })
     if panel.get("image_url", "").startswith(("http://", "https://")):
-        payload["embeds"][0]["image"]={"url":panel["image_url"][:1000]}
-    return payload
+        children.append({"type": 12, "items": [{"media": {"url": panel["image_url"][:1000]}}]})
+    return {
+        "flags": 1 << 15,
+        "components": [{"type": 17, "accent_color": 0xB5FDFF, "components": children}],
+    }
 
 async def _discord_request(method, url, payload=None):
     if not BOT_TOKEN:
@@ -848,7 +863,7 @@ def create_autorole_panel(guild_id):
         if not ok:
             return jsonify({"error": role_error}), 400
     try:
-        color = int(body.get("color", 5793266))
+        color = int(body.get("color", 11927039))
     except (TypeError, ValueError):
         return jsonify({"error": "color inválido"}), 400
     if not 0 <= color <= 0xFFFFFF:
@@ -928,7 +943,7 @@ def update_autorole_panel(guild_id, panel_id):
         if not ok:
             return jsonify({"error": role_error}), 400
     try:
-        color = int(body.get("color", 5793266))
+        color = int(body.get("color", 11927039))
     except (TypeError, ValueError):
         return jsonify({"error": "color inválido"}), 400
     if not 0 <= color <= 0xFFFFFF:
@@ -1602,7 +1617,10 @@ def get_stats(guild_id):
                   SELECT 1 FROM statistics_excluded_channels x
                   WHERE x.guild_id=message_events.guild_id AND x.channel_id=message_events.channel_id
               )""", guild_id)),
-        "members_new_day": run_async(_fetchval("SELECT COUNT(*) FROM member_joins WHERE guild_id=$1 AND created_at >= NOW() - INTERVAL '24 hours'", guild_id)),
+        "members_new_day": run_async(_fetchval("""SELECT COUNT(*) FROM member_joins
+            WHERE guild_id=$1
+              AND created_at >= date_trunc('day', NOW() AT TIME ZONE 'America/Mexico_City')
+                               AT TIME ZONE 'America/Mexico_City'""", guild_id)),
         "warns_total": run_async(_fetchval("SELECT COUNT(*) FROM warns WHERE guild_id=$1", guild_id)),
         "tickets_open": run_async(_fetchval("SELECT COUNT(*) FROM tickets WHERE guild_id=$1 AND status='open'", guild_id)),
         "exceptions_count": run_async(_fetchval("SELECT COUNT(*) FROM purge_exceptions WHERE guild_id=$1", guild_id)),
@@ -1615,9 +1633,16 @@ def get_stats(guild_id):
 def _series(table, guild_id):
     rows = run_async(_fetch(
         f"""SELECT to_char(d::date,'DD/MM') AS day, COALESCE(c.n,0)::int AS n
-            FROM generate_series(CURRENT_DATE-13, CURRENT_DATE, '1 day') d
-            LEFT JOIN (SELECT created_at::date AS day, COUNT(*) n FROM {table}
-                       WHERE guild_id=$1 AND created_at >= CURRENT_DATE-13 GROUP BY 1) c
+            FROM generate_series(
+                (date_trunc('day', NOW() AT TIME ZONE 'America/Mexico_City') - INTERVAL '13 days')::date,
+                date_trunc('day', NOW() AT TIME ZONE 'America/Mexico_City')::date,
+                '1 day'
+            ) d
+            LEFT JOIN (SELECT (created_at AT TIME ZONE 'America/Mexico_City')::date AS day, COUNT(*) n FROM {table}
+                       WHERE guild_id=$1
+                         AND created_at >= (date_trunc('day', NOW() AT TIME ZONE 'America/Mexico_City') - INTERVAL '13 days')
+                                             AT TIME ZONE 'America/Mexico_City'
+                       GROUP BY 1) c
               ON c.day = d::date ORDER BY d""", guild_id))
     return [{"day": r["day"], "n": r["n"]} for r in rows]
 

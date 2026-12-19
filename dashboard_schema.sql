@@ -276,7 +276,7 @@ CREATE TABLE IF NOT EXISTS autorole_panels (
     name TEXT NOT NULL,
     title TEXT NOT NULL,
     description TEXT NOT NULL DEFAULT 'Haz clic en un botón para obtener o quitar un rol.',
-    color INTEGER NOT NULL DEFAULT 5793266,
+    color INTEGER NOT NULL DEFAULT 11927039,
     image_url TEXT NOT NULL DEFAULT '',
     single_choice BOOLEAN NOT NULL DEFAULT FALSE,
     required_role_id BIGINT,
