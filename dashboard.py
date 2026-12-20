@@ -1279,43 +1279,95 @@ def get_moty(guild_id):
         for key in ("nomination_start", "nomination_end", "voting_start", "voting_end", "updated_at"):
             if result.get(key):
                 result[key] = result[key].isoformat()
-    events = run_async(_fetch(
-        """SELECT e.id, e.nomination_start, e.nomination_end, e.voting_start, e.voting_end, e.status, e.cancelled,
-                  c.id AS candidate_id, c.nominee_id, c.nomination_count, c.rank, c.category,
-                  COALESCE(v.vote_count, 0)::int AS vote_count
-           FROM moty_events e
-           LEFT JOIN moty_candidates c ON c.event_id=e.id
-           LEFT JOIN (SELECT candidate_id, COUNT(*) AS vote_count FROM moty_votes GROUP BY candidate_id) v ON v.candidate_id=c.id
-           WHERE e.guild_id=$1 ORDER BY e.created_at DESC, c.category ASC, c.rank ASC LIMIT 200""", guild_id
+    now = datetime.now(timezone.utc)
+    event_rows = run_async(_fetch(
+        """SELECT id, nomination_start, nomination_end, voting_start, voting_end, status, cancelled, is_test
+           FROM moty_events WHERE guild_id=$1 ORDER BY created_at DESC LIMIT 15""", guild_id
     ))
+    event_ids = [int(row["id"]) for row in event_rows]
+    candidate_rows, nomination_rows, nominator_rows, voter_rows = [], [], [], []
+    if event_ids:
+        candidate_rows = run_async(_fetch(
+            """SELECT c.id AS candidate_id, c.event_id, c.nominee_id, c.nomination_count, c.rank, c.category,
+                      (SELECT COUNT(*) FROM moty_votes mv
+                        WHERE mv.candidate_id=c.id AND mv.category=c.category)::int AS vote_count
+               FROM moty_candidates c WHERE c.event_id = ANY($1::bigint[])
+               ORDER BY c.event_id, c.category, c.rank""", event_ids
+        ))
+        # Nominaciones en vivo: antes el dashboard solo leía moty_candidates, que
+        # se llena únicamente cuando el bot publica la votación.
+        nomination_rows = run_async(_fetch(
+            """SELECT event_id, category, nominee_id, COUNT(*)::int AS nomination_count
+               FROM moty_nominations WHERE event_id = ANY($1::bigint[])
+               GROUP BY event_id, category, nominee_id
+               ORDER BY event_id, category, nomination_count DESC, nominee_id ASC""", event_ids
+        ))
+        nominator_rows = run_async(_fetch(
+            """SELECT event_id, category, COUNT(DISTINCT nominator_id)::int AS total
+               FROM moty_nominations WHERE event_id = ANY($1::bigint[]) GROUP BY event_id, category""", event_ids
+        ))
+        voter_rows = run_async(_fetch(
+            """SELECT event_id, category, COUNT(DISTINCT voter_id)::int AS total
+               FROM moty_votes WHERE event_id = ANY($1::bigint[]) GROUP BY event_id, category""", event_ids
+        ))
     grouped = {}
-    for row in events:
+    for row in event_rows:
         event_id = str(row["id"])
-        event = grouped.setdefault(event_id, {
+        # La votación se considera cerrada en cuanto llega voting_end, sin esperar
+        # al siguiente ciclo del scheduler del bot (hasta 60 s).
+        voting_closed = row["status"] == "finished" or (
+            row["status"] == "voting" and row["voting_end"] <= now
+        )
+        grouped[event_id] = {
             "id": event_id, "status": "cancelled" if row["cancelled"] else row["status"],
+            "is_test": bool(row["is_test"]), "voting_closed": bool(voting_closed) and not row["cancelled"],
             "nomination_start": row["nomination_start"].isoformat(),
             "nomination_end": row["nomination_end"].isoformat(),
             "voting_start": row["voting_start"].isoformat(),
-            "voting_end": row["voting_end"].isoformat(), "candidates": [],
+            "voting_end": row["voting_end"].isoformat(),
+            "candidates": [], "nominations": [], "participation": {},
+        }
+    for row in candidate_rows:
+        event = grouped.get(str(row["event_id"]))
+        if event is None:
+            continue
+        event["candidates"].append({
+            "candidate_id": str(row["candidate_id"]), "nominee_id": str(row["nominee_id"]),
+            "rank": row["rank"], "nomination_count": row["nomination_count"],
+            "category": row["category"] or "mejor_miembro",
+            "user_name": None, "avatar": None, "vote_count": row["vote_count"],
         })
-        if row["candidate_id"] is not None:
-            event["candidates"].append({
-                "candidate_id": str(row["candidate_id"]), "nominee_id": str(row["nominee_id"]),
-                "rank": row["rank"], "nomination_count": row["nomination_count"],
-                "category": row["category"] or "mejor_miembro",
-                "user_name": None, "avatar": None,
-                "vote_count": row["vote_count"],
-            })
+    for row in nomination_rows:
+        event = grouped.get(str(row["event_id"]))
+        if event is None:
+            continue
+        category = row["category"] or "mejor_miembro"
+        # Se muestran los 10 más nominados por categoría para no inflar la respuesta.
+        if sum(1 for n in event["nominations"] if n["category"] == category) >= 10:
+            continue
+        event["nominations"].append({
+            "nominee_id": str(row["nominee_id"]), "category": category,
+            "nomination_count": row["nomination_count"], "user_name": None, "avatar": None,
+        })
+    for key, rows in (("nominators", nominator_rows), ("voters", voter_rows)):
+        for row in rows:
+            event = grouped.get(str(row["event_id"]))
+            if event is not None:
+                category = row["category"] or "mejor_miembro"
+                event["participation"].setdefault(category, {"nominators": 0, "voters": 0})[key] = row["total"]
     # Resolver los IDs de Discord a nombres para que el staff no tenga que
     # interpretar identificadores numéricos en la tabla.
-    nominee_ids = {candidate["nominee_id"] for event in grouped.values() for candidate in event["candidates"]}
+    nominee_ids = {
+        item["nominee_id"] for event in grouped.values()
+        for item in event["candidates"] + event["nominations"]
+    }
     users = run_async(_fetch_users(list(nominee_ids))) if nominee_ids else {}
     for event in grouped.values():
-        for candidate in event["candidates"]:
-            user = users.get(str(candidate["nominee_id"])) or users.get(candidate["nominee_id"]) or {}
-            candidate["user_name"] = user.get("name") or candidate["nominee_id"]
-            candidate["avatar"] = user.get("avatar")
-        if event["status"] == "finished":
+        for item in event["candidates"] + event["nominations"]:
+            user = users.get(str(item["nominee_id"])) or users.get(item["nominee_id"]) or {}
+            item["user_name"] = user.get("name") or item["nominee_id"]
+            item["avatar"] = user.get("avatar")
+        if event["voting_closed"]:
             for category in {candidate["category"] for candidate in event["candidates"]}:
                 rows = [c for c in event["candidates"] if c["category"] == category]
                 highest = max((c["vote_count"] for c in rows), default=0)
