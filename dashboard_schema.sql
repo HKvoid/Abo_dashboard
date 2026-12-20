@@ -166,6 +166,7 @@ ALTER TABLE moty_events ADD COLUMN IF NOT EXISTS voting_messages TEXT NOT NULL D
 ALTER TABLE moty_events ADD COLUMN IF NOT EXISTS result_message_id BIGINT;
 ALTER TABLE moty_events ADD COLUMN IF NOT EXISTS is_test BOOLEAN NOT NULL DEFAULT FALSE;
 ALTER TABLE moty_events ADD COLUMN IF NOT EXISTS cancelled BOOLEAN NOT NULL DEFAULT FALSE;
+ALTER TABLE moty_events ADD COLUMN IF NOT EXISTS panel_refresh_requested BOOLEAN NOT NULL DEFAULT FALSE;
 CREATE INDEX IF NOT EXISTS idx_moty_events_guild_status ON moty_events (guild_id, status, nomination_end, voting_start, voting_end);
 
 CREATE TABLE IF NOT EXISTS moty_nominations (

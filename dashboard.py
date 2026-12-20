@@ -1500,6 +1500,21 @@ def end_moty_voting(guild_id):
     return jsonify({"ok": True, "message": "Votaciones terminadas. Abo enviará un mensaje de buena suerte y los resultados quedarán disponibles solo en el dashboard."})
 
 
+@app.post("/api/moty/<int:guild_id>/refresh-panel")
+@require_auth
+def refresh_moty_panel(guild_id):
+    """Pide al bot que reconstruya el panel activo sin tocar nominaciones, candidatos ni votos."""
+    event = run_async(_fetchrow(
+        """SELECT id, status FROM moty_events WHERE guild_id=$1 AND is_test=FALSE AND cancelled=FALSE
+           AND status IN ('nominations','voting') ORDER BY created_at DESC LIMIT 1""", guild_id
+    ))
+    if not event:
+        return jsonify({"error": "No hay un panel de nominaciones o votación activo para actualizar"}), 409
+    run_async(_execute("UPDATE moty_events SET panel_refresh_requested=TRUE WHERE id=$1", event["id"]))
+    panel = "nominaciones" if event["status"] == "nominations" else "votación"
+    return jsonify({"ok": True, "message": f"Actualización solicitada. El panel de {panel} se actualizará en menos de un minuto; las nominaciones y los votos se conservan."})
+
+
 @app.post("/api/moty/<int:guild_id>/stop")
 @require_auth
 def stop_moty(guild_id):
