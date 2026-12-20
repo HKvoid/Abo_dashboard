@@ -566,13 +566,13 @@ body{background:radial-gradient(circle at 78% 0%,rgba(22,230,245,.07),transparen
         <button id="moty-stop" class="btn btn-danger" type="button" onclick="stopMoty()" style="display:none;width:100%;justify-content:center;padding:13px 18px;margin-top:10px;font-size:14px;letter-spacing:.04em">DETENER MOTY</button>
       </div>
       <div class="card">
-        <div class="card-title">📊 Resultados y estadísticas</div>
-        <div class="hint">Los IDs corresponden a los usuarios exactos de Discord. Solo el staff autorizado puede ver esta tabla desde el dashboard.</div>
+        <div class="card-title">📊 Votación y resultados</div>
+        <div class="hint">Durante las votaciones finales, esta tabla muestra el avance actualizado de cada categoría. Los votos son anónimos; solo se muestran los totales al staff autorizado.</div>
         <div id="moty-results"><div class="empty"><div class="spinner"></div></div></div>
       </div>
       <div class="card">
         <div class="card-title">Cómo funciona</div>
-        <div class="hint" style="font-size:13px;line-height:1.7;color:var(--text)">Durante las nominaciones, cada persona pulsa <b>Nominar</b> y selecciona un miembro real mediante el selector privado de Discord. Al terminar, Abo publica un mensaje de buena suerte generado por IA. Hay tres categorías: <b>Más amigable</b>, <b>El más funable del servidor</b> y <b>MEJOR MIEMBRO DEL SERVIDOR</b>. Las tres categorías aparecen juntas en un único panel Components V2 y cada persona puede nominar una vez en cada una. Después Abo abre un único panel de votación con el top 3 de cada categoría; cada usuario puede votar una sola vez por categoría, de forma anónima.</div>
+        <div class="hint" style="font-size:13px;line-height:1.7;color:var(--text)">Durante las nominaciones, cada persona pulsa <b>Nominar</b> y selecciona un miembro real mediante el selector privado de Discord. Al terminar, Abo publica un mensaje de buena suerte generado por IA. Hay tres categorías: <b>Más amigable</b>, <b>El más funable del servidor</b> y <b>MEJOR MIEMBRO DEL SERVIDOR</b>. Las tres categorías aparecen juntas en un único panel Components V2 y cada persona puede nominar una vez en cada una. Después Abo abre un único panel de votación con el top 3 de cada categoría; cada usuario puede votar una vez por categoría y cambiar su selección mientras la votación siga abierta. El dashboard actualiza los totales automáticamente.</div>
       </div>
     </div>
 
@@ -773,6 +773,10 @@ function initDashboard(){
   loadSettings();
   clearInterval(window.aboActivityTimer);
   window.aboActivityTimer=setInterval(()=>{ if(document.getElementById('app-wrap').style.display!=='none') loadOverview(); },30000);
+  clearInterval(window.aboMotyTimer);
+  window.aboMotyTimer=setInterval(()=>{
+    if(document.getElementById('app-wrap').style.display!=='none' && document.getElementById('panel-moty').classList.contains('active')) loadMoty();
+  },15000);
 }
 
 // ── Stats ─────────────────────────────────────────────────────────────────────
@@ -985,7 +989,7 @@ function renderMotyResults(events){
   const status={nominations:'Nominaciones',between:'Preparando votación',voting:'Votación activa',finished:'Finalizado',cancelled:'Cancelado'};
   el.innerHTML=events.map(ev=>{
     const cats=MOTY_CATEGORIES.map(([key,name])=>({key,name,rows:(ev.candidates||[]).filter(c=>(c.category||'mejor_miembro')===key).sort((a,b)=>a.rank-b.rank)}));
-    return `<div style="margin:14px 0 22px"><div style="display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:8px"><strong>MOTY #${esc(ev.id)}</strong><span class="tag tag-${['finished','cancelled'].includes(ev.status)?'closed':'open'}">${status[ev.status]||esc(ev.status)}</span></div>${cats.map(cat=>{const winners=cat.rows.filter(c=>c.winner);return `<div style="margin:12px 0"><div style="margin-bottom:6px"><strong>${esc(cat.name)}</strong> <span class="badge">TOP 3</span>${winners.length?` <span class="badge" style="background:rgba(254,222,92,.18);color:var(--yellow)">GANADOR${winners.length>1?'ES':''}: ${winners.map(c=>esc(c.user_name||c.nominee_id)).join(', ')}</span>`:''}</div>${cat.rows.length?`<div style="overflow-x:auto"><table><thead><tr><th>Posición</th><th>Usuario</th><th>Nominaciones</th><th>Votos</th></tr></thead><tbody>${cat.rows.map(c=>`<tr><td>#${c.rank}</td><td>${c.avatar?`<img src="${esc(c.avatar)}" alt="" style="width:22px;height:22px;border-radius:50%;vertical-align:middle;margin-right:6px">`:''}<strong>${esc(c.user_name||'Usuario desconocido')}</strong><br><code>${esc(c.nominee_id)}</code>${c.winner?' <span class="badge" style="background:rgba(254,222,92,.18);color:var(--yellow)">GANADOR</span>':''}</td><td>${c.nomination_count}</td><td><b>${c.vote_count}</b></td></tr>`).join('')}</tbody></table></div>`:'<div class="empty">Aún no hay finalistas o nominaciones en esta categoría</div>'}</div>`}).join('')}</div>`;
+    return `<div style="margin:14px 0 22px"><div style="display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:8px"><strong>MOTY #${esc(ev.id)}</strong><span class="tag tag-${['finished','cancelled'].includes(ev.status)?'closed':'open'}">${status[ev.status]||esc(ev.status)}</span></div>${cats.map(cat=>{const winners=cat.rows.filter(c=>c.winner);const total=cat.rows.reduce((sum,c)=>sum+Number(c.vote_count||0),0);return `<div style="margin:12px 0"><div style="margin-bottom:6px"><strong>${esc(cat.name)}</strong> <span class="badge">TOP 3</span>${ev.status==='voting'?` <span class="badge" style="background:rgba(22,230,245,.12);color:var(--cyan)">${total} voto${total===1?'':'s'} · actualización automática</span>`:''}${winners.length?` <span class="badge" style="background:rgba(254,222,92,.18);color:var(--yellow)">GANADOR${winners.length>1?'ES':''}: ${winners.map(c=>esc(c.user_name||c.nominee_id)).join(', ')}</span>`:''}</div>${cat.rows.length?`<div style="overflow-x:auto"><table><thead><tr><th>Posición</th><th>Usuario</th><th>Nominaciones</th><th>Votos</th><th>Porcentaje</th></tr></thead><tbody>${cat.rows.map(c=>{const votes=Number(c.vote_count||0),pct=total?Math.round(votes*1000/total)/10:0;return `<tr><td>#${c.rank}</td><td>${c.avatar?`<img src="${esc(c.avatar)}" alt="" style="width:22px;height:22px;border-radius:50%;vertical-align:middle;margin-right:6px">`:''}<strong>${esc(c.user_name||'Usuario desconocido')}</strong><br><code>${esc(c.nominee_id)}</code>${c.winner?' <span class="badge" style="background:rgba(254,222,92,.18);color:var(--yellow)">GANADOR</span>':''}</td><td>${c.nomination_count}</td><td><b>${votes}</b></td><td>${pct}%</td></tr>`}).join('')}</tbody></table></div>`:'<div class="empty">Aún no hay finalistas o nominaciones en esta categoría</div>'}</div>`}).join('')}</div>`;
   }).join('');
 }
 function saveTicketConfig(){
