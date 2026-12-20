@@ -563,6 +563,7 @@ body{background:radial-gradient(circle at 78% 0%,rgba(22,230,245,.07),transparen
         <button id="moty-end-nominations" class="btn btn-primary" type="button" onclick="endMotyNominations()" style="display:none;width:100%;justify-content:center;padding:13px 18px;margin-top:10px">TERMINAR NOMINACIONES</button>
         <button id="moty-start-voting" class="btn btn-primary" type="button" onclick="startMotyVoting()" style="display:none;width:100%;justify-content:center;padding:13px 18px;margin-top:10px">INICIAR VOTACIONES FINALES</button>
         <button id="moty-end-voting" class="btn btn-primary" type="button" onclick="endMotyVoting()" style="display:none;width:100%;justify-content:center;padding:13px 18px;margin-top:10px">TERMINAR VOTACIONES</button>
+        <button id="moty-refresh-panel" class="btn btn-ghost" type="button" onclick="refreshMotyPanel()" style="display:none;width:100%;justify-content:center;padding:13px 18px;margin-top:10px">ACTUALIZAR PANEL (conserva nominaciones y votos)</button>
         <button id="moty-stop" class="btn btn-danger" type="button" onclick="stopMoty()" style="display:none;width:100%;justify-content:center;padding:13px 18px;margin-top:10px;font-size:14px;letter-spacing:.04em">DETENER MOTY</button>
       </div>
       <div class="card">
@@ -942,11 +943,13 @@ function loadMoty(){
     const stop=document.getElementById('moty-stop'), endN=document.getElementById('moty-end-nominations'), startV=document.getElementById('moty-start-voting'), endV=document.getElementById('moty-end-voting');
     const active=(d.events||[]).find(ev=>['nominations','between','voting'].includes(ev.status));
     [endN,startV,endV].forEach(button=>{if(button)button.style.display='none';});
+    const refreshBtn=document.getElementById('moty-refresh-panel'); if(refreshBtn) refreshBtn.style.display='none';
     if(d.enabled && active){
       status.textContent=active.status==='nominations'?'Nominaciones activas':active.status==='between'?'Listo para votar':'Votación activa'; status.className='tag tag-open'; start.disabled=true; start.textContent='MOTY EN CURSO'; stop.style.display='block';
       if(active.status==='nominations') endN.style.display='block';
       if(active.status==='between') startV.style.display='block';
       if(active.status==='voting') endV.style.display='block';
+      if(refreshBtn && !active.is_test && ['nominations','voting'].includes(active.status)) refreshBtn.style.display='block';
     } else {status.textContent='Sin iniciar';status.className='tag tag-closed';start.disabled=false;start.textContent='INICIAR MOTY';stop.style.display='none';}
     renderMotyResults(d.events||[]);
   }).catch(e=>toast(e.message||'No se pudo cargar MOTY','error'));
@@ -959,6 +962,10 @@ function saveMoty(){
 function startMoty(){
   if(!confirm('¿Iniciar el MOTY ahora? Las nominaciones comenzarán inmediatamente y no se podrá iniciar otro ciclo mientras este esté en curso.'))return;
   apiFetch('/api/moty/'+GUILD+'/start',{method:'POST'}).then(d=>{toast(d.message||'MOTY iniciado ✅');loadMoty();}).catch(e=>toast(e.message||'No se pudo iniciar MOTY','error'));
+}
+function refreshMotyPanel(){
+  if(!confirm('¿Actualizar el panel activo de MOTY? Se edita el mensaje existente (o se vuelve a publicar si fue borrado) y se conservan todas las nominaciones, candidatos y votos.'))return;
+  apiFetch('/api/moty/'+GUILD+'/refresh-panel',{method:'POST'}).then(d=>{toast(d.message||'Actualización solicitada ✅');loadMoty();}).catch(e=>toast(e.message||'No se pudo actualizar el panel','error'));
 }
 function stopMoty(){
   if(!confirm('¿Detener el MOTY activo? Se cerrará el ciclo actual, pero se conservarán sus nominaciones, candidatos y votos.'))return;
