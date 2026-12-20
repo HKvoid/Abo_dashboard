@@ -983,13 +983,49 @@ function testMoty(){
   apiFetch('/api/moty/'+GUILD+'/test',{method:'POST',body:JSON.stringify({channel_id:channel})}).then(d=>{toast(d.message||'Prueba iniciada ✅');loadMoty();}).catch(e=>toast(e.message||'No se pudo iniciar la prueba','error'));
 }
   const MOTY_CATEGORIES=[['mejor_miembro','MEJOR MIEMBRO DEL SERVIDOR'],['amigable','Más amigable'],['funable','El más funable del servidor']];
+function motyUserCell(item){
+  return `${item.avatar?`<img src="${esc(item.avatar)}" alt="" style="width:22px;height:22px;border-radius:50%;vertical-align:middle;margin-right:6px">`:''}<strong>${esc(item.user_name||'Usuario desconocido')}</strong><br><code>${esc(item.nominee_id)}</code>`;
+}
+function motyBadge(text,bg,color){
+  return ` <span class="badge" style="background:${bg};color:${color}">${text}</span>`;
+}
 function renderMotyResults(events){
   const el=document.getElementById('moty-results');
   if(!events.length){el.innerHTML='<div class="empty">Todavía no hay eventos MOTY configurados</div>';return;}
   const status={nominations:'Nominaciones',between:'Preparando votación',voting:'Votación activa',finished:'Finalizado',cancelled:'Cancelado'};
   el.innerHTML=events.map(ev=>{
-    const cats=MOTY_CATEGORIES.map(([key,name])=>({key,name,rows:(ev.candidates||[]).filter(c=>(c.category||'mejor_miembro')===key).sort((a,b)=>a.rank-b.rank)}));
-    return `<div style="margin:14px 0 22px"><div style="display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:8px"><strong>MOTY #${esc(ev.id)}</strong><span class="tag tag-${['finished','cancelled'].includes(ev.status)?'closed':'open'}">${status[ev.status]||esc(ev.status)}</span></div>${cats.map(cat=>{const winners=cat.rows.filter(c=>c.winner);const total=cat.rows.reduce((sum,c)=>sum+Number(c.vote_count||0),0);return `<div style="margin:12px 0"><div style="margin-bottom:6px"><strong>${esc(cat.name)}</strong> <span class="badge">TOP 3</span>${ev.status==='voting'?` <span class="badge" style="background:rgba(22,230,245,.12);color:var(--cyan)">${total} voto${total===1?'':'s'} · actualización automática</span>`:''}${winners.length?` <span class="badge" style="background:rgba(254,222,92,.18);color:var(--yellow)">GANADOR${winners.length>1?'ES':''}: ${winners.map(c=>esc(c.user_name||c.nominee_id)).join(', ')}</span>`:''}</div>${cat.rows.length?`<div style="overflow-x:auto"><table><thead><tr><th>Posición</th><th>Usuario</th><th>Nominaciones</th><th>Votos</th><th>Porcentaje</th></tr></thead><tbody>${cat.rows.map(c=>{const votes=Number(c.vote_count||0),pct=total?Math.round(votes*1000/total)/10:0;return `<tr><td>#${c.rank}</td><td>${c.avatar?`<img src="${esc(c.avatar)}" alt="" style="width:22px;height:22px;border-radius:50%;vertical-align:middle;margin-right:6px">`:''}<strong>${esc(c.user_name||'Usuario desconocido')}</strong><br><code>${esc(c.nominee_id)}</code>${c.winner?' <span class="badge" style="background:rgba(254,222,92,.18);color:var(--yellow)">GANADOR</span>':''}</td><td>${c.nomination_count}</td><td><b>${votes}</b></td><td>${pct}%</td></tr>`}).join('')}</tbody></table></div>`:'<div class="empty">Aún no hay finalistas o nominaciones en esta categoría</div>'}</div>`}).join('')}</div>`;
+    const showVotes=ev.status==='voting'||ev.voting_closed||ev.status==='finished';
+    const statusLabel=ev.voting_closed&&ev.status==='voting'?'Votación cerrada':(status[ev.status]||esc(ev.status));
+    const cats=MOTY_CATEGORIES.map(([key,name])=>({
+      key,name,
+      rows:(ev.candidates||[]).filter(c=>(c.category||'mejor_miembro')===key).sort((a,b)=>a.rank-b.rank),
+      noms:(ev.nominations||[]).filter(n=>(n.category||'mejor_miembro')===key),
+      part:(ev.participation||{})[key]||{nominators:0,voters:0}
+    }));
+    const body=cats.map(cat=>{
+      const winners=cat.rows.filter(c=>c.winner);
+      const total=cat.rows.reduce((sum,c)=>sum+Number(c.vote_count||0),0);
+      let head=`<strong>${esc(cat.name)}</strong> <span class="badge">TOP 3</span>`;
+      head+=motyBadge(`${cat.part.nominators} persona${cat.part.nominators===1?'':'s'} nominaron`,'rgba(167,139,250,.14)','var(--text)');
+      if(showVotes) head+=motyBadge(`${cat.part.voters} persona${cat.part.voters===1?'':'s'} votaron · ${total} voto${total===1?'':'s'}${ev.voting_closed?'':' · actualización automática'}`,'rgba(22,230,245,.12)','var(--cyan)');
+      if(winners.length) head+=motyBadge(`GANADOR${winners.length>1?'ES':''}: ${winners.map(c=>esc(c.user_name||c.nominee_id)).join(', ')}`,'rgba(254,222,92,.18)','var(--yellow)');
+      let content='';
+      if(cat.rows.length){
+        content=`<div style="overflow-x:auto"><table><thead><tr><th>Posición</th><th>Usuario</th><th>Nominaciones</th><th>Votos</th><th>Porcentaje</th></tr></thead><tbody>${cat.rows.map(c=>{
+          const votes=Number(c.vote_count||0),pct=total?Math.round(votes*1000/total)/10:0;
+          return `<tr><td>#${c.rank}</td><td>${motyUserCell(c)}${c.winner?motyBadge('GANADOR','rgba(254,222,92,.18)','var(--yellow)'):''}</td><td>${c.nomination_count}</td><td><b>${votes}</b></td><td>${pct}%</td></tr>`;
+        }).join('')}</tbody></table></div>`;
+      } else if(ev.status==='voting'){
+        content='<div class="empty"><div class="spinner"></div>Preparando el panel de votación… Abo lo publica en menos de un minuto y aquí aparecerán los finalistas.</div>';
+      } else if(cat.noms.length){
+        const label=ev.status==='finished'||ev.status==='cancelled'?'Nominaciones recibidas':'Nominaciones en vivo (los 3 más nominados pasarán a votación)';
+        content=`<div class="hint" style="margin-bottom:6px">${label}</div><div style="overflow-x:auto"><table><thead><tr><th>#</th><th>Usuario</th><th>Nominaciones</th></tr></thead><tbody>${cat.noms.map((n,i)=>`<tr><td>${i+1}</td><td>${motyUserCell(n)}</td><td><b>${n.nomination_count}</b></td></tr>`).join('')}</tbody></table></div>`;
+      } else {
+        content='<div class="empty">Aún no hay nominaciones en esta categoría</div>';
+      }
+      return `<div style="margin:12px 0"><div style="margin-bottom:6px">${head}</div>${content}</div>`;
+    }).join('');
+    return `<div style="margin:14px 0 22px"><div style="display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:8px"><strong>MOTY #${esc(ev.id)}${ev.is_test?' <span class="badge">PRUEBA</span>':''}</strong><span class="tag tag-${['finished','cancelled'].includes(ev.status)||ev.voting_closed?'closed':'open'}">${statusLabel}</span></div>${body}</div>`;
   }).join('');
 }
 function saveTicketConfig(){
