@@ -703,11 +703,12 @@ def _discord_message_payload(panel, buttons):
         button_payload = {
             "type": 2,
             "style": style_map.get(button.get("style"), 2),
-            "label": button["label"],
             "custom_id": f"abo:ticket:panel:{panel['id']}:button:{i}",
         }
         if button.get("emoji"):
             button_payload["emoji"] = {"name": button["emoji"]}
+        else:
+            button_payload["label"] = button["label"]
         children.append({
             "type": 9,
             "components": [{"type": 10, "content": f"**{button['label']}**\nPulsa el botón para abrir un ticket."}],
