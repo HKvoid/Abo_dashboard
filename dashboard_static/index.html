@@ -230,7 +230,7 @@ body{background:radial-gradient(circle at 78% 0%,rgba(22,230,245,.07),transparen
         <div class="stat-card community-stat"><div class="stat-icon violet">▣</div><div><div class="stat-label">Tickets abiertos</div><div class="stat-value green" id="st-tickets">…</div><div class="delta">Pendientes de atención</div></div></div>
       </div>
       <div class="community-grid">
-        <div class="card"><div class="card-title">📈 Actividad · últimos 14 días</div><div class="legend"><span><i style="background:#16e6f5"></i>Tickets</span><span><i style="background:#fee75c"></i>Warns</span></div><div id="ov-chart"><div class="spinner"></div></div></div>
+        <div class="card"><div class="card-title">💬 Mensajes de hoy · por hora</div><div class="hint" id="ov-messages-total" style="margin-bottom:8px">Cargando…</div><div id="ov-chart"><div class="spinner"></div></div></div>
         <div class="card"><div class="card-title">🕒 Últimos eventos</div><div id="ov-feed"><div class="spinner"></div></div></div>
       </div>
       <div class="community-lower-grid">
@@ -549,7 +549,7 @@ body{background:radial-gradient(circle at 78% 0%,rgba(22,230,245,.07),transparen
     <!-- ═══ MOTY ═══ -->
     <div class="panel" id="panel-moty">
       <div class="section-heading">MOTY</div>
-      <div class="section-sub">Member Of The Year: flujo manual por etapas, categorías y top 3 en cada una.</div>
+      <div class="section-sub">Member Of The Year: flujo manual por etapas, categorías y top de finalistas configurable.</div>
       <div class="card">
         <div class="card-title">🏆 Configuración de MOTY <span class="badge">CONTROL MANUAL</span></div>
         <div class="toggle-row">
@@ -557,6 +557,7 @@ body{background:radial-gradient(circle at 78% 0%,rgba(22,230,245,.07),transparen
           <span id="moty-status" class="tag tag-closed">Sin iniciar</span>
         </div>
         <div class="form-group" style="margin-top:16px"><label>Canal de MOTY</label><select id="moty-channel"><option value="">Cargando canales…</option></select><div class="hint">Las nominaciones y votaciones se publicarán en un único panel Components V2 en este canal.</div></div>
+        <div class="form-row" style="margin-top:6px"><div class="form-group"><label>Finalistas por categoría (top)</label><input type="number" id="moty-limit" min="2" max="25" value="5"><div class="hint">Pasan a votación los más nominados. Si hay empate en el último lugar, entran también. Máximo 25.</div></div><div class="form-group"><label>Mínimo de nominaciones</label><input type="number" id="moty-min" min="1" max="10" value="2"><div class="hint">Cuántas nominaciones necesita alguien para pasar. Si menos de 2 personas lo cumplen, se ignora y entran los más nominados.</div></div></div>
         <div class="hint">Guardar solo prepara el canal. Al pulsar INICIAR MOTY aparecerá inmediatamente el panel de nominaciones. Después tú decides cuándo cerrar nominaciones, iniciar las votaciones finales y terminar la votación.</div>
         <div class="actions-bar"><button class="btn btn-ghost" type="button" onclick="loadMoty()">Descartar</button><button class="btn btn-primary" type="button" onclick="saveMoty()">Guardar configuración</button><button class="btn btn-ghost" type="button" onclick="testMoty()">▶ Prueba automática (2 min)</button></div>
         <button id="moty-start" class="btn btn-primary" type="button" onclick="startMoty()" style="display:block;width:100%;justify-content:center;padding:15px 18px;margin-top:18px;font-size:15px;letter-spacing:.04em">INICIAR MOTY</button>
@@ -573,7 +574,7 @@ body{background:radial-gradient(circle at 78% 0%,rgba(22,230,245,.07),transparen
       </div>
       <div class="card">
         <div class="card-title">Cómo funciona</div>
-        <div class="hint" style="font-size:13px;line-height:1.7;color:var(--text)">Durante las nominaciones, cada persona pulsa <b>Nominar</b> y selecciona un miembro real mediante el selector privado de Discord. Al terminar, Abo publica un mensaje de buena suerte generado por IA. Hay tres categorías: <b>Más amigable</b>, <b>El más funable del servidor</b> y <b>MEJOR MIEMBRO DEL SERVIDOR</b>. Las tres categorías aparecen juntas en un único panel Components V2 y cada persona puede nominar una vez en cada una. Después Abo abre un único panel de votación con el top 3 de cada categoría; cada usuario puede votar una vez por categoría y cambiar su selección mientras la votación siga abierta. El dashboard actualiza los totales automáticamente.</div>
+        <div class="hint" style="font-size:13px;line-height:1.7;color:var(--text)">Durante las nominaciones, cada persona pulsa <b>Nominar</b> y selecciona un miembro real mediante el selector privado de Discord. Al terminar, Abo publica un mensaje de buena suerte generado por IA. Hay tres categorías: <b>Más amigable</b>, <b>El más funable del servidor</b> y <b>MEJOR MIEMBRO DEL SERVIDOR</b>. Las tres categorías aparecen juntas en un único panel Components V2 y cada persona puede nominar una vez en cada una. Después Abo abre un único panel de votación con los finalistas de cada categoría (el top configurado, incluyendo empates en el último lugar); cada usuario puede votar una vez por categoría y cambiar su selección mientras la votación siga abierta. El dashboard actualiza los totales automáticamente.</div>
       </div>
     </div>
 
@@ -936,9 +937,12 @@ function testQuestions(){
     .catch(e=>toast(e.message||'No se pudo solicitar la prueba','error'));
 }
 
+let motyRules={limit:5,min:2};
 function loadMoty(){
   Promise.all([apiFetch('/api/moty/'+GUILD),loadQuestionChannels()]).then(([d])=>{
     setVal('moty-channel',d.channel_id||'');
+    setVal('moty-limit',d.candidate_limit||5); setVal('moty-min',d.min_nominations||2);
+    motyRules={limit:Number(d.candidate_limit||5),min:Number(d.min_nominations||2)};
     const status=document.getElementById('moty-status'), start=document.getElementById('moty-start');
     const stop=document.getElementById('moty-stop'), endN=document.getElementById('moty-end-nominations'), startV=document.getElementById('moty-start-voting'), endV=document.getElementById('moty-end-voting');
     const active=(d.events||[]).find(ev=>['nominations','between','voting'].includes(ev.status));
@@ -955,8 +959,10 @@ function loadMoty(){
   }).catch(e=>toast(e.message||'No se pudo cargar MOTY','error'));
 }
 function saveMoty(){
-  const data={channel_id:getVal('moty-channel').trim()};
+  const data={channel_id:getVal('moty-channel').trim(),candidate_limit:parseInt(getVal('moty-limit'),10),min_nominations:parseInt(getVal('moty-min'),10)};
   if(!/^\d{17,20}$/.test(data.channel_id)){toast('Selecciona un canal válido','error');return;}
+  if(!(data.candidate_limit>=2&&data.candidate_limit<=25)){toast('El top de finalistas debe estar entre 2 y 25','error');return;}
+  if(!(data.min_nominations>=1&&data.min_nominations<=10)){toast('El mínimo de nominaciones debe estar entre 1 y 10','error');return;}
   apiFetch('/api/moty/'+GUILD,{method:'POST',body:JSON.stringify(data)}).then(()=>{toast('Configuración guardada. Pulsa INICIAR MOTY para comenzar.');loadMoty();}).catch(e=>toast(e.message||'No se pudo guardar MOTY','error'));
 }
 function startMoty(){
@@ -1012,7 +1018,7 @@ function renderMotyResults(events){
     const body=cats.map(cat=>{
       const winners=cat.rows.filter(c=>c.winner);
       const total=cat.rows.reduce((sum,c)=>sum+Number(c.vote_count||0),0);
-      let head=`<strong>${esc(cat.name)}</strong> <span class="badge">TOP 3</span>`;
+      let head=`<strong>${esc(cat.name)}</strong> <span class="badge">TOP ${motyRules.limit}</span>`;
       head+=motyBadge(`${cat.part.nominators} persona${cat.part.nominators===1?'':'s'} nominaron`,'rgba(167,139,250,.14)','var(--text)');
       if(showVotes) head+=motyBadge(`${cat.part.voters} persona${cat.part.voters===1?'':'s'} votaron · ${total} voto${total===1?'':'s'}${ev.voting_closed?'':' · actualización automática'}`,'rgba(22,230,245,.12)','var(--cyan)');
       if(winners.length) head+=motyBadge(`GANADOR${winners.length>1?'ES':''}: ${winners.map(c=>esc(c.user_name||c.nominee_id)).join(', ')}`,'rgba(254,222,92,.18)','var(--yellow)');
@@ -1025,8 +1031,8 @@ function renderMotyResults(events){
       } else if(ev.status==='voting'){
         content='<div class="empty"><div class="spinner"></div>Preparando el panel de votación… Abo lo publica en menos de un minuto y aquí aparecerán los finalistas.</div>';
       } else if(cat.noms.length){
-        const label=ev.status==='finished'||ev.status==='cancelled'?'Nominaciones recibidas':'Nominaciones en vivo (los 3 más nominados pasarán a votación)';
-        content=`<div class="hint" style="margin-bottom:6px">${label}</div><div style="overflow-x:auto"><table><thead><tr><th>#</th><th>Usuario</th><th>Nominaciones</th></tr></thead><tbody>${cat.noms.map((n,i)=>`<tr><td>${i+1}</td><td>${motyUserCell(n)}</td><td><b>${n.nomination_count}</b></td></tr>`).join('')}</tbody></table></div>`;
+        const label=ev.status==='finished'||ev.status==='cancelled'?'Nominaciones recibidas':`Nominaciones en vivo · pasan a votación los ${motyRules.limit} más nominados (con empates) y con mínimo ${motyRules.min} nominación${motyRules.min===1?'':'es'}`;
+        content=`<div class="hint" style="margin-bottom:6px">${label}</div><div style="overflow-x:auto"><table><thead><tr><th>#</th><th>Usuario</th><th>Nominaciones</th><th>Pasa a votación</th></tr></thead><tbody>${cat.noms.map((n,i)=>`<tr><td>${i+1}</td><td>${motyUserCell(n)}</td><td><b>${n.nomination_count}</b></td><td>${n.advances?'✅ Sí':'—'}</td></tr>`).join('')}</tbody></table></div>`;
       } else {
         content='<div class="empty">Aún no hay nominaciones en esta categoría</div>';
       }
@@ -1657,9 +1663,12 @@ function drawChart(t,w){
 }
 function loadOverviewExtra(){
   apiFetch('/api/overview/'+GUILD).then(d=>{
-    document.getElementById('ov-chart').innerHTML=drawChart(d.tickets.series,d.warns.series);
     setDelta('dl-tickets',d.tickets.last7,d.tickets.prev7); setDelta('dl-warns',d.warns.last7,d.warns.prev7);
-  }).catch(()=>{ document.getElementById('ov-chart').innerHTML='<div class="empty">No se pudo cargar el gráfico</div>'; });
+  }).catch(()=>{});
+  apiFetch('/api/stats/'+GUILD+'/messages?hours_only=1').then(d=>{
+    document.getElementById('ov-chart').innerHTML=drawMessagesHourChart(d.hours||[]);
+    document.getElementById('ov-messages-total').textContent=`Total: ${Number(d.total||0).toLocaleString()} mensajes · desde las 00:00 (hora de México)`;
+  }).catch(()=>{ document.getElementById('ov-chart').innerHTML='<div class="empty">No se pudo cargar el gráfico</div>'; document.getElementById('ov-messages-total').textContent=''; });
   apiFetch('/api/activity/'+GUILD).then(d=>{
     const el=document.getElementById('ov-feed');
     if(!d.events.length){ el.innerHTML='<div class="empty">Sin actividad aún</div>'; return; }
