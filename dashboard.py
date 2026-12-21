@@ -1258,17 +1258,37 @@ def _moty_datetime(value):
     return parsed.astimezone(timezone.utc)
 
 
+def select_finalists(rows, limit: int, min_nominations: int):
+    """Elige los finalistas de una categoría.
+
+    rows: [(nominee_id, nomination_count), ...] ordenado por nominaciones desc y luego id asc.
+    - Solo entran quienes llegan al mínimo de nominaciones. Si menos de 2 lo cumplen, se ignora
+      el mínimo (una votación necesita al menos 2 opciones) y se usan los más nominados.
+    - Entran los `limit` más nominados y también quienes empaten con el último lugar.
+    - Nunca más de 25, el máximo de opciones de un menú de Discord.
+    """
+    limit = max(2, min(25, int(limit)))
+    rows = list(rows)
+    eligible = [row for row in rows if row[1] >= int(min_nominations)]
+    if len(eligible) < 2:
+        eligible = rows
+    if len(eligible) > limit:
+        cutoff = eligible[limit - 1][1]
+        eligible = [row for row in eligible if row[1] >= cutoff]
+    return eligible[:25]
+
+
 @app.get("/api/moty/<int:guild_id>")
 @require_auth
 def get_moty(guild_id):
     settings = run_async(_fetchrow(
         """SELECT guild_id, channel_id, enabled, nomination_start, nomination_end,
-                  voting_start, voting_end, nomination_duration_hours, updated_at
+                  voting_start, voting_end, nomination_duration_hours, candidate_limit, min_nominations, updated_at
            FROM moty_settings WHERE guild_id=$1""", guild_id
     ))
     result = {
         "guild_id": str(guild_id), "channel_id": "", "enabled": False,
-        "nomination_duration_hours": 72, "nomination_start": "", "nomination_end": "", "voting_start": "", "voting_end": "",
+        "nomination_duration_hours": 72, "candidate_limit": 5, "min_nominations": 2, "nomination_start": "", "nomination_end": "", "voting_start": "", "voting_end": "",
         "events": [],
     }
     if settings:
@@ -1337,18 +1357,22 @@ def get_moty(guild_id):
             "category": row["category"] or "mejor_miembro",
             "user_name": None, "avatar": None, "vote_count": row["vote_count"],
         })
+    rules = (int(result.get("candidate_limit") or 5), int(result.get("min_nominations") or 2))
+    by_group = {}
     for row in nomination_rows:
-        event = grouped.get(str(row["event_id"]))
+        by_group.setdefault((str(row["event_id"]), row["category"] or "mejor_miembro"), []).append(row)
+    for (event_id, category), group in by_group.items():
+        event = grouped.get(event_id)
         if event is None:
             continue
-        category = row["category"] or "mejor_miembro"
-        # Se muestran los 10 más nominados por categoría para no inflar la respuesta.
-        if sum(1 for n in event["nominations"] if n["category"] == category) >= 10:
-            continue
-        event["nominations"].append({
-            "nominee_id": str(row["nominee_id"]), "category": category,
-            "nomination_count": row["nomination_count"], "user_name": None, "avatar": None,
-        })
+        passing = {str(n) for n, _ in select_finalists(
+            [(row["nominee_id"], row["nomination_count"]) for row in group], *rules)}
+        for row in group[:25]:
+            event["nominations"].append({
+                "nominee_id": str(row["nominee_id"]), "category": category,
+                "nomination_count": row["nomination_count"], "user_name": None, "avatar": None,
+                "advances": str(row["nominee_id"]) in passing,
+            })
     for key, rows in (("nominators", nominator_rows), ("voters", voter_rows)):
         for row in rows:
             event = grouped.get(str(row["event_id"]))
@@ -1390,6 +1414,15 @@ def save_moty(guild_id):
         return jsonify({"error": "La duración de nominaciones debe ser un número entero de horas"}), 400
     if duration_hours < 1 or duration_hours > 720:
         return jsonify({"error": "La duración debe estar entre 1 y 720 horas"}), 400
+    try:
+        candidate_limit = int(body.get("candidate_limit", 5))
+        min_nominations = int(body.get("min_nominations", 2))
+    except (TypeError, ValueError):
+        return jsonify({"error": "El top y el mínimo de nominaciones deben ser números enteros"}), 400
+    if candidate_limit < 2 or candidate_limit > 25:
+        return jsonify({"error": "El top de finalistas debe estar entre 2 y 25"}), 400
+    if min_nominations < 1 or min_nominations > 10:
+        return jsonify({"error": "El mínimo de nominaciones debe estar entre 1 y 10"}), 400
     if not BOT_TOKEN:
         return jsonify({"error": "Falta BOT_TOKEN en el dashboard"}), 500
     try:
@@ -1403,8 +1436,8 @@ def save_moty(guild_id):
     run_async(_execute(
         """INSERT INTO moty_settings
            (guild_id, channel_id, enabled, nomination_start, nomination_end, voting_start, voting_end,
-            nomination_duration_hours, updated_at)
-           VALUES ($1,$2,FALSE,NULL,NULL,NULL,NULL,$3,NOW())
+            nomination_duration_hours, candidate_limit, min_nominations, updated_at)
+           VALUES ($1,$2,FALSE,NULL,NULL,NULL,NULL,$3,$4,$5,NOW())
            ON CONFLICT (guild_id) DO UPDATE SET channel_id=EXCLUDED.channel_id,
              enabled=moty_settings.enabled, nomination_start=moty_settings.nomination_start,
              nomination_end=moty_settings.nomination_end, voting_start=moty_settings.voting_start,
@@ -1413,6 +1446,7 @@ def save_moty(guild_id):
         guild_id, int(channel_id), duration_hours,
     ))
     return jsonify({"ok": True, "started": False, "nomination_duration_hours": duration_hours,
+                    "candidate_limit": candidate_limit, "min_nominations": min_nominations,
                     "message": "Configuración guardada. Pulsa INICIAR MOTY para comenzar."})
 
 
@@ -1617,18 +1651,22 @@ def save_statistics_settings(guild_id):
 @require_auth
 def get_message_details(guild_id):
     """Detalle de los mensajes del día actual en la zona horaria de México."""
-    rows = run_async(_fetch(
-        """SELECT user_id::text AS user_id, COUNT(*)::int AS count
-           FROM message_events
-           WHERE guild_id=$1
-             AND created_at >= date_trunc('day', NOW() AT TIME ZONE 'America/Mexico_City')
-                              AT TIME ZONE 'America/Mexico_City'
-             AND NOT EXISTS (
-                 SELECT 1 FROM statistics_excluded_channels x
-                 WHERE x.guild_id=message_events.guild_id AND x.channel_id=message_events.channel_id
-             )
-           GROUP BY user_id ORDER BY count DESC, user_id LIMIT 25""", guild_id
-    ))
+    # hours_only=1: el resumen solo necesita la gráfica por hora, sin el ranking de usuarios.
+    hours_only = request.args.get("hours_only") == "1"
+    rows = []
+    if not hours_only:
+        rows = run_async(_fetch(
+            """SELECT user_id::text AS user_id, COUNT(*)::int AS count
+               FROM message_events
+               WHERE guild_id=$1
+                 AND created_at >= date_trunc('day', NOW() AT TIME ZONE 'America/Mexico_City')
+                                  AT TIME ZONE 'America/Mexico_City'
+                 AND NOT EXISTS (
+                     SELECT 1 FROM statistics_excluded_channels x
+                     WHERE x.guild_id=message_events.guild_id AND x.channel_id=message_events.channel_id
+                 )
+               GROUP BY user_id ORDER BY count DESC, user_id LIMIT 25""", guild_id
+        ))
     hours = run_async(_fetch(
         """WITH bounds AS (
              SELECT date_trunc('day', NOW() AT TIME ZONE 'America/Mexico_City') AS start_local,
@@ -1650,7 +1688,8 @@ def get_message_details(guild_id):
             )
            GROUP BY b.bucket ORDER BY b.bucket""", guild_id
     ))
-    total = sum(row["count"] for row in rows)
+    # El total sale de las horas (todos los mensajes), no del top 25 de usuarios.
+    total = sum(row["count"] for row in hours)
     users = run_async(_fetch_users([str(row["user_id"]) for row in rows])) if rows else {}
     result_users = []
     for row in rows:
