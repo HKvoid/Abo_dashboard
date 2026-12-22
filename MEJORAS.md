@@ -9,11 +9,11 @@ La configuración del editor se persiste en `guild_settings` con las claves `tic
 
 ## Despliegue e integración
 
-`Pillow` está incluido en `requirements.txt`; Railway instalará la dependencia durante el build. Define `PUBLIC_BASE_URL` con el origen HTTPS público del dashboard, sin `/` final. El usuario de PostgreSQL necesita permiso para crear `dashboard_uploads` durante la primera carga.
+`Pillow` está incluido en `requirements.txt`; Render instalará la dependencia durante el build. Define `PUBLIC_BASE_URL` con el origen HTTPS público del dashboard, sin `/` final. El usuario de PostgreSQL necesita permiso para crear `dashboard_uploads` durante la primera carga.
 
 **Integración actual:** el dashboard comparte Neon con el bot y puede publicar o actualizar directamente los paneles de tickets mediante la API de Discord. El bot conserva las vistas persistentes para que los botones funcionen después de reinicios.
 
-Los tickets ya no generan ni guardan transcripciones; al cerrarlos se actualiza su estado y se elimina el canal. Los roles de comandos y los roles que `/scan` revisa se administran desde el dashboard mediante sus IDs de Discord. `/scan` considera los últimos 10 días.
+Al cerrar un ticket se actualiza su estado y se elimina el canal. Los roles de comandos y los roles que `/scan` revisa se administran desde el dashboard mediante sus IDs de Discord. `/scan` considera los últimos 10 días.
 
 Los paneles de autoroles incluyen el modo **Solo uno**. Cuando se activa, cada usuario puede conservar como máximo un rol de ese panel: al elegir otro, Abo retira los anteriores y asigna el nuevo.
 

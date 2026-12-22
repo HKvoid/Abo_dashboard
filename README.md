@@ -9,7 +9,7 @@ Crea una aplicación en el [Discord Developer Portal](https://discord.com/develo
 https://TU-DOMINIO/auth/callback
 ```
 
-Configura estas variables en Railway:
+Configura estas variables en Render:
 
 ```env
 DISCORD_CLIENT_ID=ID_DE_LA_APLICACION
@@ -20,14 +20,14 @@ FLASK_SESSION_SECRET=una-clave-larga-y-aleatoria
 
 El scope usado es `identify guilds`. `BOT_TOKEN` se utiliza para comprobar que Abo está presente en cada servidor. El acceso al dashboard se realiza exclusivamente mediante Discord OAuth2.
 
-El dashboard está preparado para Railway. Configura también `DATABASE_URL`, `BOT_TOKEN` y `PUBLIC_BASE_URL` en las variables del servicio. El comando de inicio es:
+El dashboard está preparado para Render. Configura también `DATABASE_URL`, `BOT_TOKEN` y `PUBLIC_BASE_URL` en las variables del servicio. El comando de inicio es:
 
 ```bash
 gunicorn dashboard:app -c gunicorn_config.py
 ```
 
-Los roles de comandos y los roles que `/scan` debe revisar se seleccionan desde el dashboard. `/scan` usa una ventana de 10 días y requiere al menos un rol configurado. Los tickets no generan transcripciones.
+Los roles de comandos y los roles que `/scan` debe revisar se seleccionan desde el dashboard. `/scan` usa una ventana de 10 días y requiere al menos un rol configurado.
 
 ## Sesión persistente
 
-La sesión dura 30 días (configurable con `SESSION_DAYS`) y se renueva con el uso. Mantén `FLASK_SESSION_SECRET` fijo en Railway: si lo cambias, todas las sesiones se cierran.
+La sesión dura 30 días (configurable con `SESSION_DAYS`) y se renueva con el uso. Mantén `FLASK_SESSION_SECRET` fijo en Render: si lo cambias, todas las sesiones se cierran.

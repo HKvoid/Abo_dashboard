@@ -1,5 +1,5 @@
 """
-dashboard.py — Web Service standalone para Railway.
+dashboard.py — Web Service standalone para Render.
 El pool asyncpg se inicializa dentro del worker con before_request,
 porque on_starting corre en el master y los workers no heredan el loop.
 """
@@ -36,7 +36,6 @@ DISCORD_REDIRECT_URI = os.getenv("DISCORD_REDIRECT_URI", "").strip()
 FLASK_SESSION_SECRET = os.getenv("FLASK_SESSION_SECRET", "").strip()
 BOT_TOKEN        = (os.getenv("BOT_TOKEN") or os.getenv("DISCORD_TOKEN", "")).strip().strip('"\'')
 if BOT_TOKEN.lower().startswith("bot "): BOT_TOKEN = BOT_TOKEN[4:].strip()
-PORT             = int(os.getenv("PORT", "10000"))
 if not (DISCORD_CLIENT_ID and DISCORD_CLIENT_SECRET and DISCORD_REDIRECT_URI and FLASK_SESSION_SECRET):
     raise RuntimeError("Configura las credenciales completas de Discord OAuth2 y FLASK_SESSION_SECRET")
 MAX_IMAGE_BYTES  = 5 * 1024 * 1024
@@ -46,6 +45,7 @@ app.config["SECRET_KEY"] = FLASK_SESSION_SECRET
 app.config["SESSION_COOKIE_HTTPONLY"] = True
 app.config["SESSION_COOKIE_SAMESITE"] = "Lax"
 app.config["SESSION_COOKIE_SECURE"] = os.getenv("SESSION_COOKIE_SECURE", "true").lower() == "true"
+app.config["SESSION_COOKIE_NAME"] = "abo_session"
 # Sesión persistente: la cookie sobrevive al cerrar la pestaña/navegador y se renueva con el uso.
 app.config["PERMANENT_SESSION_LIFETIME"] = timedelta(days=int(os.getenv("SESSION_DAYS", "30")))
 app.config["SESSION_REFRESH_EACH_REQUEST"] = True
@@ -104,11 +104,6 @@ async def _init_pool_inner():
     )
     async with _pool.acquire() as connection:
         await connection.execute(ABO_SCHEMA)
-        await connection.execute("""CREATE TABLE IF NOT EXISTS bot_status (
-            id SMALLINT PRIMARY KEY DEFAULT 1 CHECK (id = 1), version TEXT NOT NULL DEFAULT '2.0',
-            online BOOLEAN NOT NULL DEFAULT FALSE, guild_count INTEGER NOT NULL DEFAULT 0,
-            user_count BIGINT NOT NULL DEFAULT 0, started_at TIMESTAMPTZ, last_seen TIMESTAMPTZ
-        )""")
         await connection.execute("""CREATE TABLE IF NOT EXISTS dashboard_uploads (
             guild_id BIGINT NOT NULL, kind TEXT NOT NULL, mime_type TEXT NOT NULL,
             file_data BYTEA NOT NULL, updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
@@ -120,12 +115,18 @@ async def _init_pool_inner():
 def before_request():
     if request.path != "/health":
         _ensure_initialized()
+    if request.method in {"POST", "PUT", "DELETE"}:
+        origin = request.headers.get("Origin")
+        if origin and origin.rstrip("/") != request.host_url.rstrip("/"):
+            return jsonify({"error": "Origen de la petición no permitido"}), 403
 
 @app.after_request
 def security_headers(response):
     response.headers.setdefault("X-Content-Type-Options", "nosniff")
     response.headers.setdefault("X-Frame-Options", "SAMEORIGIN")
     response.headers.setdefault("Referrer-Policy", "strict-origin-when-cross-origin")
+    response.headers.setdefault("Content-Security-Policy", "default-src 'self'; img-src 'self' data: https:; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; connect-src 'self'; frame-ancestors 'self'; base-uri 'self'; form-action 'self'")
+    response.headers.setdefault("Permissions-Policy", "camera=(), microphone=(), geolocation=()")
     return response
 
 
@@ -429,15 +430,6 @@ def get_warns(guild_id):
 @require_auth
 def delete_warn(guild_id, warn_id):
     run_async(_execute("DELETE FROM warns WHERE id = $1 AND guild_id = $2", warn_id, guild_id))
-    return jsonify({"ok": True})
-
-
-@app.delete("/api/warns/<int:guild_id>/user/<int:user_id>")
-@require_auth
-def delete_user_warns(guild_id, user_id):
-    run_async(_execute(
-        "DELETE FROM warns WHERE guild_id = $1 AND user_id = $2", guild_id, user_id
-    ))
     return jsonify({"ok": True})
 
 
@@ -774,7 +766,7 @@ def sync_ticket_panel(guild_id, panel_id):
 def get_guild_roles(guild_id):
     """Devuelve la lista de roles del servidor consultando la API de Discord."""
     if not BOT_TOKEN:
-        return jsonify({"error": "Falta la variable BOT_TOKEN en Railway"}), 500
+        return jsonify({"error": "Falta la variable BOT_TOKEN en Render"}), 500
 
     async def _fetch_roles():
         headers = {"Authorization": f"Bot {BOT_TOKEN}"}
@@ -1031,56 +1023,6 @@ def delete_autorole_panel(guild_id, panel_id):
         return jsonify({"error": "Panel no encontrado"}), 404
     return jsonify({"ok": True})
 
-
-@app.post("/api/autoroles/<int:guild_id>/<int:panel_id>/buttons")
-@require_auth
-def add_autorole_button(guild_id, panel_id):
-    body = request.get_json(force=True) or {}
-    label = str(body.get("label", "")).strip()[:40]
-    role_id = body.get("role_id")
-    if not label or not role_id:
-        return jsonify({"error": "label y role_id son obligatorios"}), 400
-    try:
-        role_id = int(role_id)
-    except (TypeError, ValueError):
-        return jsonify({"error": "role_id inválido"}), 400
-    style = body.get("style", "secondary")
-    if style not in {"primary", "secondary", "success", "danger"}: style = "secondary"
-    emoji = str(body.get("emoji", ""))[:8]
-
-    ok, role_error = _validate_role_ids(guild_id, [role_id])
-    if not ok:
-        return jsonify({"error": role_error}), 400
-
-    async def _add():
-        panel = await _fetchrow("SELECT id FROM autorole_panels WHERE id=$1 AND guild_id=$2", panel_id, guild_id)
-        if not panel:
-            return None, "Panel no encontrado"
-        count = await _fetchval("SELECT COUNT(*) FROM autorole_buttons WHERE panel_id=$1 AND guild_id=$2", panel_id, guild_id)
-        if count >= 25:
-            return None, "Máximo 25 botones por panel"
-        row = await _fetchrow(
-            """INSERT INTO autorole_buttons (panel_id, guild_id, role_id, label, emoji, style, position)
-               VALUES ($1,$2,$3,$4,$5,$6,$7) RETURNING id""",
-            panel_id, guild_id, int(role_id), label, emoji, style, int(count),
-        )
-        return row["id"], None
-
-    btn_id, error = run_async(_add())
-    if error:
-        return jsonify({"error": error}), 400
-    return jsonify({"ok": True, "id": btn_id}), 201
-
-
-@app.delete("/api/autoroles/<int:guild_id>/buttons/<int:button_id>")
-@require_auth
-def delete_autorole_button(guild_id, button_id):
-    result = run_async(_execute(
-        "DELETE FROM autorole_buttons WHERE id=$1 AND guild_id=$2", button_id, guild_id
-    ))
-    if result.endswith("0"):
-        return jsonify({"error": "Botón no encontrado"}), 404
-    return jsonify({"ok": True})
 
 # ── Preguntas programadas ─────────────────────────────────────────────────────
 @app.get("/api/channels/<int:guild_id>")
@@ -1709,12 +1651,6 @@ def get_message_details(guild_id):
 @app.get("/api/stats/<int:guild_id>")
 @require_auth
 def get_stats(guild_id):
-    status = run_async(_fetchrow("SELECT version, online, guild_count, user_count, started_at, last_seen, (online AND last_seen > NOW() - INTERVAL '90 seconds') AS live FROM bot_status WHERE id=1"))
-    activity = dict(status) if status else {"version":"2.0","online":False,"guild_count":0,"user_count":0,"started_at":None,"last_seen":None,"live":False}
-    for key in ("started_at", "last_seen"):
-        if activity.get(key): activity[key] = activity[key].isoformat()
-    activity["online"] = bool(activity.get("live"))
-    activity.pop("live", None)
     return jsonify({
         "messages_day": run_async(_fetchval("""SELECT COUNT(*) FROM message_events
             WHERE guild_id=$1
@@ -1732,7 +1668,6 @@ def get_stats(guild_id):
         "tickets_open": run_async(_fetchval("SELECT COUNT(*) FROM tickets WHERE guild_id=$1 AND status='open'", guild_id)),
         "exceptions_count": run_async(_fetchval("SELECT COUNT(*) FROM purge_exceptions WHERE guild_id=$1", guild_id)),
         "memory_users": run_async(_fetchval("SELECT COUNT(DISTINCT user_id) FROM memory WHERE guild_id=$1", guild_id)),
-        "bot": activity,
     })
 
 
@@ -1797,13 +1732,6 @@ def get_users(guild_id):
 
 
 # ── Memoria IA ────────────────────────────────────────────────────────────────
-@app.delete("/api/memory/<int:guild_id>/<int:user_id>")
-@require_auth
-def clear_user_memory(guild_id, user_id):
-    run_async(_execute("DELETE FROM memory WHERE guild_id=$1 AND user_id=$2", guild_id, user_id))
-    return jsonify({"ok": True})
-
-
 @app.delete("/api/memory/all/<int:guild_id>")
 @require_auth
 def clear_all_memory(guild_id):

@@ -239,12 +239,12 @@ CREATE TABLE IF NOT EXISTS tickets (
     claimed_by BIGINT,
     closed_by BIGINT,
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-    closed_at TIMESTAMPTZ,
-    transcript_message_id BIGINT,
-    transcript_url TEXT,
-    transcript_html BYTEA  -- legado; ya no se generan transcripciones
+    closed_at TIMESTAMPTZ
 );
-ALTER TABLE tickets ADD COLUMN IF NOT EXISTS transcript_html BYTEA;
+ALTER TABLE tickets
+    DROP COLUMN IF EXISTS transcript_message_id,
+    DROP COLUMN IF EXISTS transcript_url,
+    DROP COLUMN IF EXISTS transcript_html;
 CREATE INDEX IF NOT EXISTS idx_tickets_guild_opener_status
     ON tickets (guild_id, opener_id, status);
 CREATE UNIQUE INDEX IF NOT EXISTS idx_tickets_one_open_per_user
