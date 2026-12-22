@@ -15,8 +15,6 @@ body{background:var(--bg);color:var(--text);font-family:'Inter',sans-serif;font-
 .sidebar-header{padding:20px 16px 14px;border-bottom:1px solid var(--border)}
 .bot-avatar{width:44px;height:44px;border-radius:50%;background:var(--blurple);display:flex;align-items:center;justify-content:center;font-size:20px;margin-bottom:8px}
 .bot-name{font-weight:700;font-size:15px}
-.bot-status{display:flex;align-items:center;gap:5px;color:var(--muted);font-size:12px}
-.status-dot{width:8px;height:8px;border-radius:50%;background:var(--green);box-shadow:0 0 6px var(--green)}
 nav{flex:1;padding:12px 8px;overflow-y:auto}
 .nav-label{font-size:11px;font-weight:600;color:var(--muted);padding:8px 8px 4px;letter-spacing:.04em;text-transform:uppercase}
 .nav-item{display:flex;align-items:center;gap:9px;padding:8px 10px;border-radius:6px;cursor:pointer;color:var(--muted);font-weight:500;transition:background .12s,color .12s;margin-bottom:1px;border:none;background:none;width:100%;text-align:left;font-family:inherit;font-size:14px}
@@ -125,7 +123,6 @@ tr:last-child td{border-bottom:none}
 .nav-item.active{color:var(--blurple);box-shadow:inset 3px 0 0 var(--blurple)}
 .btn-primary{box-shadow:0 0 18px rgba(22,230,245,.25)}
 .bot-avatar{color:#001417;box-shadow:0 0 22px rgba(22,230,245,.45)}
-.status-dot.off{background:var(--red);box-shadow:0 0 6px var(--red)}
 .login-card{box-shadow:0 0 60px rgba(22,230,245,.12);border-color:rgba(22,230,245,.3)}
 .section-heading{font-size:22px;letter-spacing:-.01em}
 .content{max-width:1280px}
@@ -162,9 +159,44 @@ body{background:radial-gradient(circle at 78% 0%,rgba(22,230,245,.07),transparen
 .overview-hero{display:flex;align-items:flex-end;justify-content:space-between;gap:24px;margin-bottom:26px;padding:8px 2px 4px}.eyebrow{font-size:10px;letter-spacing:.16em;color:var(--blurple);font-weight:700;margin-bottom:10px}.hero-action{white-space:nowrap;padding:11px 16px;border-radius:9px;background:linear-gradient(135deg,var(--blurple),#0fb5c2);box-shadow:0 10px 26px rgba(22,230,245,.17)}
 .overview-stats{grid-template-columns:repeat(4,minmax(0,1fr));gap:16px;margin-bottom:20px}.community-stat{display:flex;align-items:center;gap:13px;padding:17px 18px;background:linear-gradient(145deg,rgba(11,16,21,.98),rgba(7,16,24,.92));border-color:rgba(22,230,245,.13);min-height:104px}.community-stat::after{height:1px;opacity:.35}.community-stat .stat-value{font-size:25px}.community-stat .delta{white-space:nowrap}.stat-icon{width:38px;height:38px;border-radius:12px;display:grid;place-items:center;font-size:19px;font-weight:700;background:var(--community-soft);color:var(--community);flex:none}.stat-icon.cyan{background:rgba(22,230,245,.13);color:var(--blurple)}.stat-icon.mint{background:rgba(87,242,135,.13);color:var(--green)}.stat-icon.amber{background:rgba(254,222,92,.13);color:var(--yellow)}
 .community-grid{display:grid;grid-template-columns:minmax(0,1.55fr) minmax(300px,.78fr);gap:18px;align-items:stretch}.community-grid>.card{margin-bottom:18px}.card{background:linear-gradient(145deg,rgba(11,16,21,.98),rgba(7,16,24,.96));border-color:rgba(22,230,245,.12);border-radius:14px;padding:21px 22px;box-shadow:0 16px 40px rgba(0,0,0,.14)}.card-title{font-size:14px;margin-bottom:17px}.card-title>span:first-child{color:var(--blurple)}.card-link{margin-left:auto;font-size:11px;color:var(--blurple);font-weight:600}.legend{margin-bottom:10px}.chart{min-height:205px}.pending-card{min-height:286px}.feed-item{padding:10px 0}.feed-ico{border-radius:10px;color:var(--blurple);background:rgba(22,230,245,.08)}
-.community-lower-grid{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(280px,.75fr);gap:18px}.quick-actions{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}.quick-actions button{position:relative;text-align:left;background:var(--surface-2);color:var(--text);border:1px solid var(--border);border-radius:10px;padding:14px 28px 14px 13px;cursor:pointer;min-height:86px;font:inherit;transition:transform .15s,border-color .15s,background .15s}.quick-actions button:hover{transform:translateY(-2px);border-color:var(--blurple);background:rgba(22,230,245,.07)}.quick-actions b,.quick-actions small{display:block}.quick-actions b{font-size:12px}.quick-actions small{color:var(--muted);font-size:11px;line-height:1.35;margin-top:5px}.quick-actions span{position:absolute;right:11px;top:50%;color:var(--blurple);font-size:20px}.health-status{display:flex;align-items:center;gap:11px;padding:13px;border:1px solid rgba(87,242,135,.18);background:rgba(87,242,135,.06);border-radius:10px}.health-status strong,.health-status small{display:block}.health-status strong{font-size:15px}.health-status small{color:var(--muted);font-size:11px;margin-top:2px}.bot-metrics{margin-top:14px;padding-top:12px;border-top:1px solid var(--border)}.compact-table-card{padding-bottom:14px}.compact-table-card .card-title{margin-bottom:8px}
+.community-lower-grid{display:grid;grid-template-columns:1fr;gap:18px}.quick-actions{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}.quick-actions button{position:relative;text-align:left;background:var(--surface-2);color:var(--text);border:1px solid var(--border);border-radius:10px;padding:14px 28px 14px 13px;cursor:pointer;min-height:86px;font:inherit;transition:transform .15s,border-color .15s,background .15s}.quick-actions button:hover{transform:translateY(-2px);border-color:var(--blurple);background:rgba(22,230,245,.07)}.quick-actions b,.quick-actions small{display:block}.quick-actions b{font-size:12px}.quick-actions small{color:var(--muted);font-size:11px;line-height:1.35;margin-top:5px}.quick-actions span{position:absolute;right:11px;top:50%;color:var(--blurple);font-size:20px}.compact-table-card{padding-bottom:14px}.compact-table-card .card-title{margin-bottom:8px}
 @media(max-width:980px){.overview-stats{grid-template-columns:repeat(2,1fr)}.community-grid,.community-lower-grid{grid-template-columns:1fr}.quick-actions{grid-template-columns:repeat(3,1fr)}}
 @media(max-width:720px){.content{padding:22px 16px 34px}.topbar{padding:0 14px}.overview-hero{align-items:flex-start;flex-direction:column}.hero-action{width:100%;justify-content:center}.overview-stats{grid-template-columns:1fr 1fr;gap:10px}.community-stat{padding:13px}.stat-icon{width:32px;height:32px;font-size:16px}.community-stat .stat-value{font-size:21px}.quick-actions{grid-template-columns:1fr}.community-grid{gap:0}}
+
+/* ── Sistema visual unificado ─────────────────────────────────────────────── */
+:root{--surface-raised:#0d151c;--border-soft:rgba(148,163,184,.14);--shadow-card:0 18px 45px rgba(0,0,0,.2)}
+nav{padding:18px 10px 24px;scrollbar-width:thin;scrollbar-color:var(--border) transparent}
+.nav-label{padding:15px 10px 7px;color:#6f7d89;font-size:10px;letter-spacing:.11em}
+.nav-label:first-child{padding-top:2px}
+.nav-item{min-height:40px;gap:10px;margin:2px 0;padding:9px 11px;color:#a7b0b8;border:1px solid transparent}
+.nav-item:hover{background:rgba(22,230,245,.07);border-color:rgba(22,230,245,.10);color:var(--text);transform:translateX(2px)}
+.nav-item.active{background:linear-gradient(100deg,rgba(22,230,245,.18),rgba(167,139,250,.13));border-color:rgba(22,230,245,.16);color:var(--text);box-shadow:inset 3px 0 0 var(--blurple),0 8px 22px rgba(0,0,0,.16)}
+.nav-icon{width:24px;height:24px;display:grid;place-items:center;flex:none;border-radius:7px;background:rgba(255,255,255,.045);font-size:14px;filter:saturate(.85)}
+.nav-item.active .nav-icon{background:rgba(22,230,245,.14);filter:none}
+.sidebar-footer{background:rgba(0,0,0,.16);border-top-color:var(--border-soft);padding:14px 18px}
+.topbar{box-shadow:0 1px 0 rgba(255,255,255,.025),0 12px 30px rgba(0,0,0,.12)}
+.guild-pill{border-color:rgba(22,230,245,.16);background:rgba(22,230,245,.07);box-shadow:0 0 18px rgba(22,230,245,.05)}
+.section-heading{display:flex;align-items:center;gap:10px}
+.section-heading::before{content:"";width:5px;height:28px;border-radius:5px;background:linear-gradient(var(--blurple),var(--community));box-shadow:0 0 16px rgba(22,230,245,.28)}
+.section-sub{padding-left:15px}
+.card,.stat-card{box-shadow:var(--shadow-card);border-color:var(--border-soft)}
+.card:hover{border-color:rgba(22,230,245,.2)}
+.card-title{letter-spacing:.01em}
+.card-title .badge{margin-left:auto}
+.form-group{padding:0 1px}
+input[type=text],input[type=url],input[type=number],input[type=password],input[type=search],textarea,select{border-color:var(--border-soft);background:rgba(3,8,12,.72);min-height:38px}
+input[type=text]:hover,input[type=url]:hover,input[type=number]:hover,input[type=password]:hover,input[type=search]:hover,textarea:hover,select:hover{border-color:rgba(22,230,245,.28)}
+.btn{border-radius:8px;min-height:36px;box-shadow:none}
+.btn-primary{background:linear-gradient(135deg,var(--blurple),#0fb5c2);color:#001417;box-shadow:0 8px 20px rgba(22,230,245,.13)}
+.btn-danger{background:linear-gradient(135deg,#ed4245,#b92d45)}
+.btn-ghost{background:rgba(255,255,255,.025);border-color:var(--border-soft)}
+.actions-bar{border-top-color:var(--border-soft)}
+.quick-card{background:linear-gradient(145deg,rgba(13,24,31,.98),rgba(10,17,25,.96))}
+.quick-actions button{background:rgba(255,255,255,.025);border-color:var(--border-soft);border-radius:12px}
+.quick-actions button:hover{box-shadow:0 10px 24px rgba(0,0,0,.2)}
+.ticket-components-preview,.ticket-preview,.discord-embed-preview{box-shadow:inset 0 0 0 1px rgba(255,255,255,.025),0 10px 25px rgba(0,0,0,.14)}
+.empty{border:1px dashed var(--border-soft);border-radius:10px}
+@media(max-width:720px){.nav-label{padding-top:12px}.topbar{height:58px}.topbar-right{gap:6px}.guild-pill{max-width:150px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.card{padding:17px 15px}.section-heading{font-size:23px}.section-heading::before{height:24px}.section-sub{padding-left:14px}.actions-bar{flex-wrap:wrap}.actions-bar .btn{flex:1;justify-content:center}}
 </style>
 </head>
 <body>
@@ -186,23 +218,24 @@ body{background:radial-gradient(circle at 78% 0%,rgba(22,230,245,.07),transparen
   <div class="sidebar-header">
     <div class="bot-avatar">🤖</div>
     <div class="bot-name">Abo</div>
-    <div class="bot-status"><div class="status-dot"></div><span id="sb-guild">—</span></div>
   </div>
   <nav>
-    <div class="nav-label">General</div>
-    <button class="nav-item active" onclick="show('overview',this)"><span>📊</span> Resumen</button>
-    <button class="nav-item" onclick="show('statistics',this)"><span>📈</span> Estadísticas</button>
-    <div class="nav-label">Módulos</div>
-    <button class="nav-item" onclick="show('tickets',this)"><span>🎫</span> Tickets</button>
-    <button class="nav-item" onclick="show('autoroles',this)"><span>🏷️</span> Autoroles</button>
-    <button class="nav-item" onclick="show('moderation',this)"><span>🛡️</span> Moderación</button>
-    <button class="nav-item" onclick="show('warns',this)"><span>⚠️</span> Warns</button>
-    <button class="nav-item" onclick="show('questions',this)"><span>❓</span> Preguntas</button>
-    <button class="nav-item" onclick="show('moty',this)"><span>🏆</span> MOTY</button>
-    <button class="nav-item" onclick="show('ia',this)"><span>🤖</span> IA</button>
-    <div class="nav-label">Sistema</div>
-    <button class="nav-item" onclick="show('permisos',this)"><span>🔐</span> Permisos</button>
-    <button class="nav-item" onclick="show('prefix',this)"><span>✨</span> Personalizar</button>
+    <div class="nav-label">Inicio y analítica</div>
+    <button class="nav-item active" onclick="show('overview',this)"><span class="nav-icon">📊</span><span>Resumen</span></button>
+    <button class="nav-item" onclick="show('statistics',this)"><span class="nav-icon">📈</span><span>Estadísticas</span></button>
+    <div class="nav-label">Comunidad</div>
+    <button class="nav-item" onclick="show('tickets',this)"><span class="nav-icon">🎫</span><span>Tickets</span></button>
+    <button class="nav-item" onclick="show('autoroles',this)"><span class="nav-icon">🏷️</span><span>Roles y autoroles</span></button>
+    <button class="nav-item" onclick="show('questions',this)"><span class="nav-icon">❓</span><span>Preguntas</span></button>
+    <div class="nav-label">Moderación y seguridad</div>
+    <button class="nav-item" onclick="show('moderation',this)"><span class="nav-icon">🛡️</span><span>Moderación</span></button>
+    <button class="nav-item" onclick="show('warns',this)"><span class="nav-icon">⚠️</span><span>Historial de warns</span></button>
+    <div class="nav-label">Herramientas</div>
+    <button class="nav-item" onclick="show('moty',this)"><span class="nav-icon">🏆</span><span>MOTY</span></button>
+    <button class="nav-item" onclick="show('ia',this)"><span class="nav-icon">🤖</span><span>IA y personalidad</span></button>
+    <div class="nav-label">Configuración</div>
+    <button class="nav-item" onclick="show('permisos',this)"><span class="nav-icon">🔐</span><span>Permisos</span></button>
+    <button class="nav-item" onclick="show('prefix',this)"><span class="nav-icon">✨</span><span>Personalizar</span></button>
   </nav>
   <div class="sidebar-footer"><code>Neon Postgres · Flask API</code></div>
 </aside>
@@ -235,7 +268,6 @@ body{background:radial-gradient(circle at 78% 0%,rgba(22,230,245,.07),transparen
       </div>
       <div class="community-lower-grid">
         <div class="card quick-card"><div class="card-title"><span>✦</span> Configuración rápida</div><div class="quick-actions"><button type="button" onclick="show('tickets',document.querySelector('.nav-item[onclick*=\"tickets\"]'))"><b>🎫 Tickets</b><small>Organiza las solicitudes de soporte</small><span>›</span></button><button type="button" onclick="show('autoroles',document.querySelector('.nav-item[onclick*=\"autoroles\"]'))"><b>🏷️ Autoroles</b><small>Automatiza la bienvenida y los roles</small><span>›</span></button><button type="button" onclick="show('moderation',document.querySelector('.nav-item[onclick*=\"moderation\"]'))"><b>🛡️ Moderación</b><small>Protege tu comunidad con reglas claras</small><span>›</span></button></div></div>
-        <div class="card bot-health-card" id="bot-activity-card"><div class="card-title"><span>♥</span> Salud de Abo <span class="card-link">Ver detalles ›</span></div><div class="health-status"><span class="status-dot"></span><div><strong id="st-bot-online">En línea</strong><small>El bot está conectado y listo para ayudarte.</small></div></div><div id="bot-activity" class="bot-metrics hint">Cargando estado…</div></div>
       </div>
       <div class="card">
         <div class="card-title">🎫 Tickets recientes</div>
@@ -721,7 +753,7 @@ body{background:radial-gradient(circle at 78% 0%,rgba(22,230,245,.07),transparen
 <script>
 // ── State ────────────────────────────────────────────────────────────────────
 let API = '', GUILD = '';
-const TITLES = {overview:'Resumen',statistics:'Estadísticas',tickets:'Tickets',autoroles:'Autoroles',moderation:'Moderación',warns:'Warns',questions:'Preguntas',moty:'MOTY',ia:'IA',permisos:'Permisos',prefix:'Personalizar'};
+const TITLES = {overview:'Resumen',statistics:'Estadísticas',tickets:'Tickets',autoroles:'Roles y autoroles',moderation:'Moderación',warns:'Historial de warns',questions:'Preguntas',moty:'MOTY',ia:'IA y personalidad',permisos:'Permisos',prefix:'Personalizar'};
 let warnOffset = 0, warnTotal = 0;
 const WARN_LIMIT = 20;
 let ticketRows = [];
@@ -809,10 +841,6 @@ function loadOverview(){ loadOverviewExtra();
     document.getElementById('st-members').textContent = Number(d.members_new_day||0).toLocaleString();
     document.getElementById('st-warns').textContent   = Number(d.warns_total||0).toLocaleString();
     document.getElementById('st-tickets').textContent = Number(d.tickets_open||0).toLocaleString();
-    const b=d.bot||{}; const online=!!b.online; document.querySelector(".status-dot").classList.toggle("off",!online);
-    document.getElementById('st-bot-online').textContent=online?'Online':'Offline';
-    document.getElementById('st-bot-online').className='stat-value '+(online?'green':'red');
-    const el=document.getElementById('bot-activity'); if(el) el.innerHTML=`<div class="activity-grid"><div><b>Versión</b><br><code>${esc(b.version||'2.0')}</code></div><div><b>Servidores</b><br>${Number(b.guild_count||0).toLocaleString()}</div><div><b>Usuarios</b><br>${Number(b.user_count||0).toLocaleString()}</div><div><b>Tiempo activo</b><br>${uptimeText(b.started_at)}</div></div>`;
   }).catch(()=>{});
 
   // Recent tickets
@@ -1607,7 +1635,6 @@ function setVal(id, v){ const el=document.getElementById(id); if(el) el.value=v;
 function getCheck(id){ return document.getElementById(id)?.checked||false; }
 function setCheck(id, v){ const el=document.getElementById(id); if(el) el.checked=v; }
 function esc(s){ return String(s??'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/\"/g,'&quot;').replace(/'/g,'&#39;'); }
-function uptimeText(value){ if(!value)return '—'; const ms=Math.max(0,Date.now()-new Date(value).getTime()), sec=Math.floor(ms/1000), d=Math.floor(sec/86400), h=Math.floor(sec%86400/3600), m=Math.floor(sec%3600/60); return `${d?d+'d ':''}${h}h ${m}m`; }
 function fmtDate(iso){
   if(!iso) return '—';
   const d=new Date(iso);
@@ -1626,7 +1653,6 @@ function renderGuild(){
   const g=(window.GUILDS||[]).find(x=>String(x.id)===String(GUILD));
   const name=g?g.name:'Servidor '+GUILD;
   const icon=g&&g.icon?`<img src="https://cdn.discordapp.com/icons/${esc(g.id)}/${esc(g.icon)}.png?size=64" style="width:14px;height:14px;border-radius:50%">`:'';
-  document.getElementById('sb-guild').innerHTML=icon+esc(name);
   document.getElementById('tb-guild').textContent=name;
   const sw=document.getElementById('tb-switch');
   if(window.GUILDS&&window.GUILDS.length>1){
@@ -1651,16 +1677,6 @@ new MutationObserver(()=>{ clearTimeout(hydrateT); hydrateT=setTimeout(hydrateUs
 
 function ago(iso){ const s=Math.max(1,(Date.now()-new Date(iso+(iso.endsWith('Z')||iso.includes('+')?'':'Z')))/1000); const u=[[86400,'d'],[3600,'h'],[60,'min']]; for(const [n,l] of u) if(s>=n) return 'hace '+Math.floor(s/n)+' '+l; return 'ahora'; }
 function setDelta(id,cur,prev){ const el=document.getElementById(id); if(!el) return; if(!prev&&!cur){el.textContent='sin actividad (7 d)';el.className='delta';return;} const pct=prev?Math.round((cur-prev)/prev*100):100; el.textContent=(pct>=0?'↑ ':'↓ ')+Math.abs(pct)+'% vs semana anterior'; el.className='delta '+(id==='dl-warns'?(pct>0?'down':'up'):(pct>=0?'up':'down')); }
-function drawChart(t,w){
-  const W=560,H=190,pl=26,pb=22,pt=8,n=t.length,max=Math.max(1,...t.map(x=>x.n),...w.map(x=>x.n)),bw=(W-pl)/n,iw=Math.max(3,bw/2-3);
-  let g='';
-  for(let k=0;k<=3;k++){ const y=pt+(H-pt-pb)*(1-k/3); g+=`<line x1="${pl}" x2="${W}" y1="${y}" y2="${y}" stroke="#16222c"/><text x="0" y="${y+3}">${Math.round(max*k/3)}</text>`; }
-  t.forEach((d,i)=>{ const x=pl+i*bw+3, hh=(H-pt-pb)*d.n/max, hw=(H-pt-pb)*w[i].n/max;
-    g+=`<rect x="${x}" y="${H-pb-hh}" width="${iw}" height="${hh}" rx="2" fill="#16e6f5"><title>${d.day}: ${d.n} tickets</title></rect>`;
-    g+=`<rect x="${x+iw+2}" y="${H-pb-hw}" width="${iw}" height="${hw}" rx="2" fill="#fee75c"><title>${d.day}: ${w[i].n} warns</title></rect>`;
-    if(i%2===0) g+=`<text x="${x}" y="${H-6}">${d.day}</text>`; });
-  return `<svg class="chart" viewBox="0 0 ${W} ${H}" width="100%" style="display:block">${g}</svg>`;
-}
 function loadOverviewExtra(){
   apiFetch('/api/overview/'+GUILD).then(d=>{
     setDelta('dl-tickets',d.tickets.last7,d.tickets.prev7); setDelta('dl-warns',d.warns.last7,d.warns.prev7);
