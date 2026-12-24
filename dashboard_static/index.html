@@ -249,10 +249,6 @@ body{background:radial-gradient(circle at 78% 0%,rgba(22,230,245,.07),transparen
         <div class="card"><div class="card-title">💬 Mensajes de hoy · por hora</div><div class="hint" id="ov-messages-total" style="margin-bottom:8px">Cargando…</div><div id="ov-chart"><div class="spinner"></div></div></div>
         <div class="card"><div class="card-title">🕒 Últimos eventos</div><div id="ov-feed"><div class="spinner"></div></div></div>
       </div>
-      <div class="community-lower-grid">
-        <div class="card quick-card"><div class="card-title"><span>✦</span> Configuración rápida</div><div class="quick-actions"><button type="button" onclick="show('tickets',document.querySelector('.nav-item[onclick*=\"tickets\"]'))"><b>🎫 Tickets</b><small>Organiza las solicitudes de soporte</small><span>›</span></button><button type="button" onclick="show('autoroles',document.querySelector('.nav-item[onclick*=\"autoroles\"]'))"><b>🏷️ Autoroles</b><small>Automatiza la bienvenida y los roles</small><span>›</span></button><button type="button" onclick="show('moderation',document.querySelector('.nav-item[onclick*=\"moderation\"]'))"><b>🛡️ Moderación</b><small>Protege tu comunidad con reglas claras</small><span>›</span></button></div></div>
-        <div class="card bot-health-card" id="bot-activity-card"><div class="card-title"><span>♥</span> Salud de Abo <span class="card-link">Ver detalles ›</span></div><div class="health-status"><span class="status-dot"></span><div><strong id="st-bot-online">En línea</strong><small>El bot está conectado y listo para ayudarte.</small></div></div><div id="bot-activity" class="bot-metrics hint">Cargando estado…</div></div>
-      </div>
       <div class="card">
         <div class="card-title">🎫 Tickets recientes</div>
         <div id="ov-tickets"><div class="empty"><div class="spinner"></div></div></div>
@@ -532,7 +528,8 @@ body{background:radial-gradient(circle at 78% 0%,rgba(22,230,245,.07),transparen
           <select id="pq-channel"><option value="">Cargando canales…</option></select>
           <div class="hint">El canal debe ser de texto y pertenecer a este servidor.</div>
         </div>
-        <div class="card" style="margin:16px 0 0;background:var(--surface)"><div class="card-title">Control del ciclo</div><div class="hint">Publica una pregunta cuando quieras y, cuando termine la participación, pulsa el botón de resultados. Cada miembro solo puede enviar una respuesta por pregunta.</div><div class="actions-bar" style="border-top:0;padding-top:12px"><button class="btn btn-primary" type="button" onclick="publishQuestionNow()">PUBLICAR PREGUNTA AHORA</button><button id="pq-results-btn" class="btn btn-ghost" type="button" onclick="publishQuestionResultsNow()" disabled>TERMINAR Y PUBLICAR RESULTADOS</button></div></div>
+        <div class="card" style="margin:16px 0 0;background:var(--surface)"><div class="card-title">Escribir una pregunta</div><div class="hint">Escribe la pregunta que quieras y publícala en el canal seleccionado. Se mantendrán las respuestas anónimas y el sistema de resultados.</div><div class="form-group" style="margin-top:12px"><textarea id="pq-custom-question" rows="3" maxlength="1000" placeholder="Ejemplo: ¿Qué película recomendarías y por qué?"></textarea><div class="hint">Entre 3 y 1000 caracteres.</div></div><div class="actions-bar" style="border-top:0;padding-top:12px"><button class="btn btn-primary" type="button" onclick="publishCustomQuestion()">PUBLICAR PREGUNTA PERSONALIZADA</button><button class="btn btn-ghost" type="button" onclick="publishQuestionNow()">GENERAR PREGUNTA</button></div></div>
+        <div class="card" style="margin:16px 0 0;background:var(--surface)"><div class="card-title">Control del ciclo</div><div class="hint">Cuando termine la participación, pulsa el botón de resultados. Cada miembro solo puede enviar una respuesta por pregunta.</div><div class="actions-bar" style="border-top:0;padding-top:12px"><button id="pq-results-btn" class="btn btn-ghost" type="button" onclick="publishQuestionResultsNow()" disabled>TERMINAR Y PUBLICAR RESULTADOS</button></div></div>
         <div class="form-group">
           <label>Imágenes o GIFs del embed <span class="badge">HASTA 3 · ROTATIVOS</span></label>
           <div class="form-row">
@@ -562,7 +559,7 @@ body{background:radial-gradient(circle at 78% 0%,rgba(22,230,245,.07),transparen
       </div>
       <div class="card">
         <div class="card-title">Cómo funciona</div>
-          <div class="hint" style="font-size:13px;line-height:1.7;color:var(--text)">Cuando pulses <b>PUBLICAR PREGUNTA AHORA</b>, Abo genera una pregunta sobre un tema variado y la publica como embed. Los miembros pulsan <b>Responder</b> y escriben su respuesta una sola vez en un formulario privado. Cuando pulses <b>TERMINAR Y PUBLICAR RESULTADOS</b>, la IA evalúa creatividad, relevancia, originalidad y respeto, y Abo publica las 10 mejores respuestas sin revelar quién las escribió.</div>
+          <div class="hint" style="font-size:13px;line-height:1.7;color:var(--text)">Con <b>GENERAR PREGUNTA</b>, Abo crea una pregunta sobre un tema variado y la publica como embed. También puedes escribir una pregunta y usar <b>PUBLICAR PREGUNTA PERSONALIZADA</b>. Los miembros pulsan <b>Responder</b> y escriben su respuesta una sola vez en un formulario privado. Con <b>TERMINAR Y PUBLICAR RESULTADOS</b>, la IA evalúa creatividad, relevancia, originalidad y respeto, y Abo publica las 10 mejores respuestas sin revelar quién las escribió.</div>
       </div>
     </div>
 
@@ -835,8 +832,8 @@ function loadOverview(){ loadOverviewExtra();
     animateStatValue('st-warns',Number(d.warns_total||0).toLocaleString());
     animateStatValue('st-tickets',Number(d.tickets_open||0).toLocaleString());
     const b=d.bot||{}; const online=!!b.online; document.querySelector(".status-dot").classList.toggle("off",!online);
-    document.getElementById('st-bot-online').textContent=online?'Online':'Offline';
-    document.getElementById('st-bot-online').className='stat-value '+(online?'green':'red');
+    const botOnline=document.getElementById('st-bot-online');
+    if(botOnline){ botOnline.textContent=online?'Online':'Offline'; botOnline.className='stat-value '+(online?'green':'red'); }
     const el=document.getElementById('bot-activity'); if(el) el.innerHTML=`<div class="activity-grid"><div><b>Versión</b><br><code>${esc(b.version||'2.0')}</code></div><div><b>Servidores</b><br>${Number(b.guild_count||0).toLocaleString()}</div><div><b>Usuarios</b><br>${Number(b.user_count||0).toLocaleString()}</div><div><b>Tiempo activo</b><br>${uptimeText(b.started_at)}</div></div>`;
   }).catch(()=>{});
 
@@ -951,6 +948,14 @@ function saveQuestionSettings(){
 function publishQuestionNow(){
   if(!getVal('pq-channel').trim()){toast('Selecciona un canal y guarda la configuración primero','error');return;}
   apiFetch('/api/questions/'+GUILD+'/publish',{method:'POST'}).then(d=>{toast(d.message||'Pregunta solicitada ✅');setTimeout(loadQuestionSettings,1200);}).catch(e=>toast(e.message||'No se pudo publicar','error'));
+}
+function publishCustomQuestion(){
+  if(!getVal('pq-channel').trim()){toast('Selecciona un canal y guarda la configuración primero','error');return;}
+  const question=getVal('pq-custom-question').replace(/\s+/g,' ').trim();
+  if(question.length<3){toast('Escribe una pregunta de al menos 3 caracteres','error');return;}
+  apiFetch('/api/questions/'+GUILD+'/custom',{method:'POST',body:JSON.stringify({question})})
+    .then(d=>{toast(d.message||'Pregunta personalizada solicitada ✅');setVal('pq-custom-question','');setTimeout(loadQuestionSettings,1200);})
+    .catch(e=>toast(e.message||'No se pudo publicar la pregunta personalizada','error'));
 }
 function publishQuestionResultsNow(){
   apiFetch('/api/questions/'+GUILD+'/results',{method:'POST'}).then(d=>{toast(d.message||'Resultados solicitados ✅');setTimeout(loadQuestionSettings,1200);}).catch(e=>toast(e.message||'No se pudieron publicar los resultados','error'));
