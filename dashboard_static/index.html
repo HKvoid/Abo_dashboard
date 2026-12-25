@@ -575,6 +575,7 @@ body{background:radial-gradient(circle at 78% 0%,rgba(22,230,245,.07),transparen
         </div>
         <div class="form-group" style="margin-top:16px"><label>Canal de MOTY</label><select id="moty-channel"><option value="">Cargando canales…</option></select><div class="hint">Las nominaciones y votaciones se publicarán en un único panel Components V2 en este canal.</div></div>
         <div class="form-row" style="margin-top:6px"><div class="form-group"><label>Finalistas por categoría (top)</label><input type="number" id="moty-limit" min="2" max="25" value="5"><div class="hint">Pasan a votación los más nominados. Si hay empate en el último lugar, entran también. Máximo 25.</div></div><div class="form-group"><label>Mínimo de nominaciones</label><input type="number" id="moty-min" min="1" max="10" value="2"><div class="hint">Cuántas nominaciones necesita alguien para pasar. Si menos de 2 personas lo cumplen, se ignora y entran los más nominados.</div></div></div>
+        <div class="form-group" style="margin-top:6px"><label>Imagen del panel de MOTY <span class="badge">OPCIONAL</span></label><input type="url" id="moty-image-url" placeholder="https://ejemplo.com/banner-moty.png"><div class="hint">Se mostrará en los paneles de postulaciones y votaciones finales. Debe ser una URL directa http:// o https://.</div></div>
         <div class="hint">Guardar solo prepara el canal. Al pulsar INICIAR MOTY aparecerá inmediatamente el panel de nominaciones. Después tú decides cuándo cerrar nominaciones, iniciar las votaciones finales y terminar la votación.</div>
         <div class="actions-bar"><button class="btn btn-ghost" type="button" onclick="loadMoty()">Descartar</button><button class="btn btn-primary" type="button" onclick="saveMoty()">Guardar configuración</button><button class="btn btn-ghost" type="button" onclick="testMoty()">▶ Prueba automática (2 min)</button></div>
         <button id="moty-start" class="btn btn-primary" type="button" onclick="startMoty()" style="display:block;width:100%;justify-content:center;padding:15px 18px;margin-top:18px;font-size:15px;letter-spacing:.04em">INICIAR MOTY</button>
@@ -971,7 +972,7 @@ let motyRules={limit:5,min:2};
 function loadMoty(){
   Promise.all([apiFetch('/api/moty/'+GUILD),loadQuestionChannels()]).then(([d])=>{
     setVal('moty-channel',d.channel_id||'');
-    setVal('moty-limit',d.candidate_limit||5); setVal('moty-min',d.min_nominations||2);
+    setVal('moty-limit',d.candidate_limit||5); setVal('moty-min',d.min_nominations||2); setVal('moty-image-url',d.image_url||'');
     motyRules={limit:Number(d.candidate_limit||5),min:Number(d.min_nominations||2)};
     const status=document.getElementById('moty-status'), start=document.getElementById('moty-start');
     const stop=document.getElementById('moty-stop'), endN=document.getElementById('moty-end-nominations'), startV=document.getElementById('moty-start-voting'), endV=document.getElementById('moty-end-voting');
@@ -989,10 +990,11 @@ function loadMoty(){
   }).catch(e=>toast(e.message||'No se pudo cargar MOTY','error'));
 }
 function saveMoty(){
-  const data={channel_id:getVal('moty-channel').trim(),candidate_limit:parseInt(getVal('moty-limit'),10),min_nominations:parseInt(getVal('moty-min'),10)};
+  const data={channel_id:getVal('moty-channel').trim(),candidate_limit:parseInt(getVal('moty-limit'),10),min_nominations:parseInt(getVal('moty-min'),10),image_url:getVal('moty-image-url').trim()};
   if(!/^\d{17,20}$/.test(data.channel_id)){toast('Selecciona un canal válido','error');return;}
   if(!(data.candidate_limit>=2&&data.candidate_limit<=25)){toast('El top de finalistas debe estar entre 2 y 25','error');return;}
   if(!(data.min_nominations>=1&&data.min_nominations<=10)){toast('El mínimo de nominaciones debe estar entre 1 y 10','error');return;}
+  if(data.image_url && !/^https?:\/\/[^\s]{1,990}$/i.test(data.image_url)){toast('La imagen debe ser una URL http:// o https:// válida','error');return;}
   apiFetch('/api/moty/'+GUILD,{method:'POST',body:JSON.stringify(data)}).then(()=>{toast('Configuración guardada. Pulsa INICIAR MOTY para comenzar.');loadMoty();}).catch(e=>toast(e.message||'No se pudo guardar MOTY','error'));
 }
 function startMoty(){
