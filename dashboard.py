@@ -1307,12 +1307,12 @@ def select_finalists(rows, limit: int, min_nominations: int):
 def get_moty(guild_id):
     settings = run_async(_fetchrow(
         """SELECT guild_id, channel_id, enabled, nomination_start, nomination_end,
-                  voting_start, voting_end, nomination_duration_hours, candidate_limit, min_nominations, updated_at
+                  voting_start, voting_end, nomination_duration_hours, candidate_limit, min_nominations, image_url, updated_at
            FROM moty_settings WHERE guild_id=$1""", guild_id
     ))
     result = {
         "guild_id": str(guild_id), "channel_id": "", "enabled": False,
-        "nomination_duration_hours": 72, "candidate_limit": 5, "min_nominations": 2, "nomination_start": "", "nomination_end": "", "voting_start": "", "voting_end": "",
+        "nomination_duration_hours": 72, "candidate_limit": 5, "min_nominations": 2, "image_url": "", "nomination_start": "", "nomination_end": "", "voting_start": "", "voting_end": "",
         "events": [],
     }
     if settings:
@@ -1447,6 +1447,9 @@ def save_moty(guild_id):
         return jsonify({"error": "El top de finalistas debe estar entre 2 y 25"}), 400
     if min_nominations < 1 or min_nominations > 10:
         return jsonify({"error": "El mínimo de nominaciones debe estar entre 1 y 10"}), 400
+    image_url = str(body.get("image_url", "") or "").strip()[:1000]
+    if image_url and not re.match(r"^https?://[^\s]{1,990}$", image_url, re.IGNORECASE):
+        return jsonify({"error": "La imagen debe ser una URL http:// o https:// válida"}), 400
     if not BOT_TOKEN:
         return jsonify({"error": "Falta BOT_TOKEN en el dashboard"}), 500
     try:
@@ -1460,14 +1463,16 @@ def save_moty(guild_id):
     run_async(_execute(
         """INSERT INTO moty_settings
            (guild_id, channel_id, enabled, nomination_start, nomination_end, voting_start, voting_end,
-            nomination_duration_hours, candidate_limit, min_nominations, updated_at)
-           VALUES ($1,$2,FALSE,NULL,NULL,NULL,NULL,$3,$4,$5,NOW())
+            nomination_duration_hours, candidate_limit, min_nominations, image_url, updated_at)
+           VALUES ($1,$2,FALSE,NULL,NULL,NULL,NULL,$3,$4,$5,$6,NOW())
            ON CONFLICT (guild_id) DO UPDATE SET channel_id=EXCLUDED.channel_id,
              enabled=moty_settings.enabled, nomination_start=moty_settings.nomination_start,
              nomination_end=moty_settings.nomination_end, voting_start=moty_settings.voting_start,
              voting_end=moty_settings.voting_end,
-             nomination_duration_hours=EXCLUDED.nomination_duration_hours, updated_at=NOW()""",
-        guild_id, int(channel_id), duration_hours,
+             nomination_duration_hours=EXCLUDED.nomination_duration_hours,
+             candidate_limit=EXCLUDED.candidate_limit, min_nominations=EXCLUDED.min_nominations,
+             image_url=EXCLUDED.image_url, updated_at=NOW()""",
+        guild_id, int(channel_id), duration_hours, candidate_limit, min_nominations, image_url,
     ))
     return jsonify({"ok": True, "started": False, "nomination_duration_hours": duration_hours,
                     "candidate_limit": candidate_limit, "min_nominations": min_nominations,
