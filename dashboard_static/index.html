@@ -1027,7 +1027,7 @@ function testMoty(){
   if(!confirm('Se publicarán mensajes de prueba en este canal. Nominaciones: 2 min; espera: 2 min; votación: 2 min. ¿Continuar?'))return;
   apiFetch('/api/moty/'+GUILD+'/test',{method:'POST',body:JSON.stringify({channel_id:channel})}).then(d=>{toast(d.message||'Prueba iniciada ✅');loadMoty();}).catch(e=>toast(e.message||'No se pudo iniciar la prueba','error'));
 }
-  const MOTY_CATEGORIES=[['mejor_miembro','MEJOR MIEMBRO DEL SERVIDOR'],['amigable','Más amigable'],['funable','El más funable del servidor']];
+  const MOTY_CATEGORIES=[['mejor_miembro','MEJOR MIEMBRO DEL SERVIDOR'],['amigable','El más amigable del servidor'],['funable','El más funable del servidor']];
 function motyUserCell(item){
   return `${item.avatar?`<img src="${esc(item.avatar)}" alt="" style="width:22px;height:22px;border-radius:50%;vertical-align:middle;margin-right:6px">`:''}<strong>${esc(item.user_name||'Usuario desconocido')}</strong><br><code>${esc(item.nominee_id)}</code>`;
 }
