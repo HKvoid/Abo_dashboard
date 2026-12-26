@@ -113,6 +113,8 @@ tr:last-child td{border-bottom:none}
 .ticket-preview-buttons{display:flex;gap:8px;flex-wrap:wrap}.ticket-preview-button{background:#4e5058;color:#f2f3f5;border:0;border-radius:5px;padding:8px 12px;font:600 12px Inter,sans-serif}.ticket-preview-button.style-success{background:#248046}.ticket-preview-button.style-danger{background:#da373c}.ticket-preview-button.style-primary{background:#5865f2}
 .discord-embed-preview{display:flex;overflow:hidden;padding:0;background:#313338;border:1px solid #1e1f22;border-radius:8px;box-shadow:0 1px 2px rgba(0,0,0,.25)}
 .discord-embed-accent{width:5px;flex:0 0 5px;background:var(--blurple)}.discord-embed-content{padding:14px 16px;min-width:0;flex:1}.discord-preview-author{font-size:11px;color:#b5bac1;margin-bottom:9px}.discord-preview-author b{color:#f2f3f5}.discord-preview-meta{display:flex;gap:6px;flex-wrap:wrap;margin-top:12px}.discord-preview-meta span{font-size:11px;color:#b5bac1;background:#1e1f22;border-radius:4px;padding:4px 7px}.discord-preview-footer{font-size:11px;color:#949ba4;margin-top:13px}.discord-embed-content img{display:block;max-width:100%;max-height:190px;border-radius:6px;margin:12px 0;object-fit:cover}
+.embed-gallery{display:grid;grid-template-columns:repeat(auto-fit,minmax(310px,1fr));gap:16px}.embed-gallery .card{margin:0;padding:16px}.embed-gallery .card-title{margin-bottom:10px}.global-preview-note{font-size:11px;color:var(--muted);margin-top:9px;line-height:1.5}.global-preview-card .discord-embed-preview{min-height:150px}
+.moty-preview-category{border-top:1px solid #4b4d52;padding-top:10px;margin-top:12px}.moty-preview-category h4{font-size:14px;color:#f2f3f5;margin:0 0 7px}.moty-preview-list{color:#dbdee1;font-size:12px;line-height:1.65;white-space:pre-wrap}.moty-preview-select{display:block;width:100%;margin-top:9px;background:#2b2d31;border:1px solid #5b5e66;border-radius:6px;color:#dbdee1;padding:9px 11px;font-size:12px}.moty-preview-placeholder{color:#949ba4;font-size:12px}
 .ticket-button-row{display:grid;grid-template-columns:100px 1fr 36px;gap:8px;align-items:center;margin-bottom:8px}.ticket-button-row input{min-width:0}
 .ticket-stats{grid-template-columns:repeat(4,1fr)}.ticket-row{cursor:pointer}.ticket-row:hover td{background:rgba(22,230,245,.08)}
 .modal-backdrop{position:fixed;inset:0;background:rgba(0,0,0,.68);display:none;align-items:center;justify-content:center;padding:20px;z-index:50}.modal-backdrop.open{display:flex}
@@ -208,6 +210,7 @@ body{background:radial-gradient(circle at 78% 0%,rgba(22,230,245,.07),transparen
     <div class="nav-label">General</div>
     <button class="nav-item active" onclick="show('overview',this)"><span>📊</span> Resumen</button>
     <button class="nav-item" onclick="show('statistics',this)"><span>📈</span> Estadísticas</button>
+    <button class="nav-item" onclick="show('previews',this)"><span>👁️</span> Previsualizaciones</button>
     <div class="nav-label">Módulos</div>
     <button class="nav-item" onclick="show('tickets',this)"><span>🎫</span> Tickets</button>
     <button class="nav-item" onclick="show('autoroles',this)"><span>🏷️</span> Autoroles</button>
@@ -256,6 +259,29 @@ body{background:radial-gradient(circle at 78% 0%,rgba(22,230,245,.07),transparen
       <div class="card">
         <div class="card-title">⚠️ Warns recientes</div>
         <div id="ov-warns"><div class="empty"><div class="spinner"></div></div></div>
+      </div>
+    </div>
+
+    <!-- ═══ ESTADÍSTICAS ═══ -->
+    <div class="panel" id="panel-previews">
+      <div class="section-heading">Previsualizaciones de Discord</div>
+      <div class="section-sub">Consulta cómo se ven los embeds y paneles que Abo publica. Los módulos configurables se actualizan con tus cambios; los comandos muestran un ejemplo representativo porque sus datos dependen de la interacción en Discord.</div>
+      <div class="card" style="margin-top:20px">
+        <div class="card-title">Vista previa global <span class="badge">TODOS LOS EMBEDS</span></div>
+        <div class="hint">Esta galería reúne los mensajes embebidos de Tickets, Autoroles, Preguntas, MOTY, moderación, warns, interacciones, ruleta, “Quién dijo esto”, ayuda y servidores. Para editar un panel, usa el módulo correspondiente.</div>
+      </div>
+      <div class="embed-gallery">
+        <div class="card global-preview-card"><div class="card-title">🎫 Panel de tickets</div><div id="global-preview-tickets"></div><div class="global-preview-note">Se actualiza con el título, descripción, imagen y botones del panel seleccionado.</div></div>
+        <div class="card global-preview-card"><div class="card-title">🏷️ Panel de autoroles</div><div id="global-preview-autoroles"></div><div class="global-preview-note">Se actualiza con el embed y los botones de roles configurados.</div></div>
+        <div class="card global-preview-card"><div class="card-title">❓ Pregunta</div><div id="global-preview-question"></div><div class="global-preview-note">Las imágenes se toman de la configuración de Preguntas.</div></div>
+        <div class="card global-preview-card"><div class="card-title">🏆 MOTY</div><div id="global-preview-moty"></div><div class="global-preview-note">Se actualiza con la etapa activa, categorías, nominaciones, finalistas e imagen.</div></div>
+        <div class="card global-preview-card"><div class="card-title">⚠️ Warn aplicado</div><div id="global-preview-warn"></div></div>
+        <div class="card global-preview-card"><div class="card-title">🛡️ Moderación</div><div id="global-preview-moderation"></div><div class="global-preview-note">Ejemplo de las respuestas de mute, explotar, limpia y acciones similares.</div></div>
+        <div class="card global-preview-card"><div class="card-title">👆 Interacción</div><div id="global-preview-interaction"></div><div class="global-preview-note">Ejemplo de un comando de interacción con GIF configurable.</div></div>
+        <div class="card global-preview-card"><div class="card-title">🎰 Ruleta</div><div id="global-preview-roulette"></div></div>
+        <div class="card global-preview-card"><div class="card-title">🕵️ ¿Quién dijo esto?</div><div id="global-preview-quote"></div></div>
+        <div class="card global-preview-card"><div class="card-title">📚 Ayuda</div><div id="global-preview-help"></div></div>
+        <div class="card global-preview-card"><div class="card-title">🌐 Servidores de Abo</div><div id="global-preview-servers"></div></div>
       </div>
     </div>
 
@@ -575,7 +601,7 @@ body{background:radial-gradient(circle at 78% 0%,rgba(22,230,245,.07),transparen
         </div>
         <div class="form-group" style="margin-top:16px"><label>Canal de MOTY</label><select id="moty-channel"><option value="">Cargando canales…</option></select><div class="hint">Las nominaciones y votaciones se publicarán en un único panel Components V2 en este canal.</div></div>
         <div class="form-row" style="margin-top:6px"><div class="form-group"><label>Finalistas por categoría (top)</label><input type="number" id="moty-limit" min="2" max="25" value="5"><div class="hint">Pasan a votación los más nominados. Si hay empate en el último lugar, entran también. Máximo 25.</div></div><div class="form-group"><label>Mínimo de nominaciones</label><input type="number" id="moty-min" min="1" max="10" value="2"><div class="hint">Cuántas nominaciones necesita alguien para pasar. Si menos de 2 personas lo cumplen, se ignora y entran los más nominados.</div></div></div>
-        <div class="form-group" style="margin-top:6px"><label>Imagen del panel de MOTY <span class="badge">OPCIONAL</span></label><input type="url" id="moty-image-url" placeholder="https://ejemplo.com/banner-moty.png"><div class="hint">Se mostrará en los paneles de postulaciones y votaciones finales. Debe ser una URL directa http:// o https://.</div></div>
+        <div class="form-group" style="margin-top:6px"><label>Imagen del panel de MOTY <span class="badge">OPCIONAL</span></label><input type="url" id="moty-image-url" placeholder="https://ejemplo.com/banner-moty.png" oninput="updateMotyPreview()"><div class="hint">Se mostrará en los paneles de postulaciones y votaciones finales. Debe ser una URL directa http:// o https://.</div></div>
         <div class="hint">Guardar solo prepara el canal. Al pulsar INICIAR MOTY aparecerá inmediatamente el panel de nominaciones. Después tú decides cuándo cerrar nominaciones, iniciar las votaciones finales y terminar la votación.</div>
         <div class="actions-bar"><button class="btn btn-ghost" type="button" onclick="loadMoty()">Descartar</button><button class="btn btn-primary" type="button" onclick="saveMoty()">Guardar configuración</button><button class="btn btn-ghost" type="button" onclick="testMoty()">▶ Prueba automática (2 min)</button></div>
         <button id="moty-start" class="btn btn-primary" type="button" onclick="startMoty()" style="display:block;width:100%;justify-content:center;padding:15px 18px;margin-top:18px;font-size:15px;letter-spacing:.04em">INICIAR MOTY</button>
@@ -584,6 +610,20 @@ body{background:radial-gradient(circle at 78% 0%,rgba(22,230,245,.07),transparen
         <button id="moty-end-voting" class="btn btn-primary" type="button" onclick="endMotyVoting()" style="display:none;width:100%;justify-content:center;padding:13px 18px;margin-top:10px">TERMINAR VOTACIONES</button>
         <button id="moty-refresh-panel" class="btn btn-ghost" type="button" onclick="refreshMotyPanel()" style="display:none;width:100%;justify-content:center;padding:13px 18px;margin-top:10px">ACTUALIZAR PANEL (conserva nominaciones y votos)</button>
         <button id="moty-stop" class="btn btn-danger" type="button" onclick="stopMoty()" style="display:none;width:100%;justify-content:center;padding:13px 18px;margin-top:10px;font-size:14px;letter-spacing:.04em">DETENER MOTY</button>
+      </div>
+      <div class="card">
+        <div class="card-title">Vista previa real de Discord <span class="badge">EN VIVO</span></div>
+        <div class="hint">La vista cambia según la etapa activa y refleja la imagen, las categorías y los candidatos que Abo publicaría.</div>
+        <div class="ticket-preview" id="moty-preview">
+          <div class="discord-embed-preview"><div class="discord-embed-accent" style="background:#FEE75C"></div><div class="discord-embed-content">
+            <div class="discord-preview-author">🏆 <b>Abo · MOTY</b></div>
+            <div class="ticket-preview-title" id="moty-preview-title">MOTY • Nominaciones</div>
+            <div class="ticket-preview-desc" id="moty-preview-description">Selecciona una categoría y elige a un miembro.</div>
+            <img id="moty-preview-image" alt="Vista previa de imagen de MOTY" style="display:none">
+            <div id="moty-preview-categories"></div>
+            <div class="discord-preview-footer">Abo · Panel interactivo de MOTY</div>
+          </div></div>
+        </div>
       </div>
       <div class="card">
         <div class="card-title">📊 Votación y resultados</div>
@@ -739,7 +779,7 @@ body{background:radial-gradient(circle at 78% 0%,rgba(22,230,245,.07),transparen
 <script>
 // ── State ────────────────────────────────────────────────────────────────────
 let API = '', GUILD = '';
-const TITLES = {overview:'Resumen',statistics:'Estadísticas',tickets:'Tickets',autoroles:'Autoroles',moderation:'Moderación',warns:'Warns',questions:'Preguntas',moty:'MOTY',ia:'IA',permisos:'Permisos',prefix:'Personalizar'};
+const TITLES = {overview:'Resumen',statistics:'Estadísticas',previews:'Previsualizaciones',tickets:'Tickets',autoroles:'Autoroles',moderation:'Moderación',warns:'Warns',questions:'Preguntas',moty:'MOTY',ia:'IA',permisos:'Permisos',prefix:'Personalizar'};
 let warnOffset = 0, warnTotal = 0;
 const WARN_LIMIT = 20;
 let ticketRows = [];
@@ -779,6 +819,7 @@ function show(panel, btn){
   document.getElementById('topbar-title').textContent = TITLES[panel]||panel;
   if(panel==='overview')   loadOverview();
   if(panel==='statistics') loadStatisticsSettings();
+  if(panel==='previews')   updateGlobalPreviews();
   if(panel==='tickets')    { loadTickets(); loadTicketPanels(); }
   if(panel==='autoroles')  loadAutoroles();
   if(panel==='moderation') loadExceptions();
@@ -917,6 +958,33 @@ function updateQuestionPreview(){
   const url=urls.find(value=>/^https?:\/\//i.test(value))||'';
   img.src=url; img.style.display=url?'block':'none';
 }
+
+function globalEmbed({color='#b5fdff',author='Abo',title='',description='',image='',buttons=[],footer='',meta=[]}={}){
+  const validImage=/^https?:\/\//i.test(image||'');
+  return `<div class="discord-embed-preview"><div class="discord-embed-accent" style="background:${esc(color)}"></div><div class="discord-embed-content"><div class="discord-preview-author">${esc(author)}</div>${title?`<div class="ticket-preview-title">${esc(title)}</div>`:''}${description?`<div class="ticket-preview-desc">${esc(description)}</div>`:''}${validImage?`<img src="${esc(image)}" alt="Vista previa">`:''}${buttons.length?`<div class="ticket-preview-buttons">${buttons.map(b=>`<button class="ticket-preview-button ${esc(b.cls||'')}" type="button">${esc(b.text||b.label||'Botón')}</button>`).join('')}</div>`:''}${meta.length?`<div class="discord-preview-meta">${meta.map(v=>`<span>${esc(v)}</span>`).join('')}</div>`:''}${footer?`<div class="discord-preview-footer">${esc(footer)}</div>`:''}</div></div>`;
+}
+function updateGlobalPreviews(){
+  const ticketButtons=typeof readTicketPanelButtons==='function'?readTicketPanelButtons():[];
+  const ticketImage=typeof ticketPanelImageUrl!=='undefined'?ticketPanelImageUrl:'';
+  const ticketHtml=`<div class="ticket-components-preview"><div class="ticket-components-head"><div class="ticket-preview-title">${esc(getVal('tk-panel-title')||'Ayuda y soporte')}</div><div class="ticket-preview-desc">${esc(getVal('tk-panel-description')||'Selecciona una opción para crear un ticket.')}</div>${/^https?:\/\//i.test(ticketImage)?`<img src="${esc(ticketImage)}" alt="Imagen">`:''}</div>${ticketButtons.map(b=>`<div class="ticket-components-section"><div class="ticket-components-section-text"><strong>${esc(b.label)}</strong><span>Pulsa el botón para abrir un ticket.</span></div><button class="ticket-preview-button style-${esc(b.style)}" type="button">${esc(b.emoji||b.label)}</button></div>`).join('')}</div>`;
+  const set=(id,html)=>{const el=document.getElementById(id);if(el)el.innerHTML=html;};
+  set('global-preview-tickets',ticketHtml);
+  const arButtons=typeof readArButtons==='function'?readArButtons():[];
+  const arColor=getVal('ar-color-hex')||'#b5fdff';
+  set('global-preview-autoroles',globalEmbed({color:/^#?[0-9a-f]{6}$/i.test(arColor)?(arColor.startsWith('#')?arColor:'#'+arColor):'#b5fdff',author:'🏷️ Abo · Panel de autoroles',title:getVal('ar-title')||'Elige tu país 🌎',description:getVal('ar-description')||'Haz clic en un botón para obtener o quitar un rol.',image:getVal('ar-image'),buttons:arButtons.map(b=>({text:`${b.emoji||''} ${b.label}`,cls:AR_STYLES[b.style]?.cls||''})),meta:[getCheck('ar-single-choice')?'✓ Solo uno':''].filter(Boolean),footer:'Los botones se verán en Discord con los estilos seleccionados'}));
+  set('global-preview-question',globalEmbed({color:'#b5fdff',author:'❓ Abo · Pregunta',title:'Pregunta',description:'¿Cuál es tu juego favorito y por qué?',image:[1,2,3].map(i=>getVal('pq-image-url-'+i)).find(v=>/^https?:\/\//i.test(v))||'',buttons:[{text:'Responder'}],footer:'Abo · Las mejores respuestas se publicarán después'}));
+  const voting=motyPreviewEvent?.status==='voting';
+  const motySource=motyPreviewEvent?(voting?(motyPreviewEvent.candidates||[]):(motyPreviewEvent.nominations||[])):[];
+  const motyRows=MOTY_CATEGORIES.map(([key,name])=>{const rows=motySource.filter(r=>(r.category||'mejor_miembro')===key).slice(0,5);return `<div class="moty-preview-category"><h4>${esc(name)}</h4><div class="moty-preview-list">${esc(rows.length?rows.map((r,i)=>`${i+1}. @${r.user_name||r.nominee_id}`).join('\n'):'Sin candidatos todavía')}</div><div class="moty-preview-select">${voting?'Elige un nominado  ›':'Nominar  ›'}</div></div>`;}).join('');
+  set('global-preview-moty',globalEmbed({color:'#FEE75C',author:'🏆 Abo · MOTY',title:voting?'MOTY • Votaciones':'MOTY · Nominaciones',description:voting?'Vota por tu favorito en cada categoría. Tu voto es anónimo.':'Selecciona una categoría y elige a un miembro.',image:getVal('moty-image-url'),footer:'Abo · Panel interactivo de MOTY'}).replace('</div></div>',`${motyRows}</div></div>`));
+  set('global-preview-warn',globalEmbed({color:'#B5FDFF',author:'⚠️ Abo · Moderación',title:'Warn aplicado ⚠️',description:'Se aplicó una advertencia a @usuario por: comportamiento inapropiado.',meta:['Warn #42','Acumulados: 1'],footer:'Abo · Sistema de moderación'}));
+  set('global-preview-moderation',globalEmbed({color:'#B5FDFF',author:'🛡️ Abo · Moderación',description:'@usuario fue silenciado por 10 minutos 🤐',image:getVal('mute-gif-url'),footer:'Acción ejecutada por Abo'}));
+  set('global-preview-interaction',globalEmbed({color:'#B5FDFF',author:'👆 Abo · Interacciones',title:'@usuario1 toca a @usuario2',description:'Una interacción entre miembros del servidor.',image:getVal('tocar-gif-url-1'),footer:'Abo · Interacción personalizada'}));
+  set('global-preview-roulette',globalEmbed({color:'#B5FDFF',author:'🎰 Abo · Ruleta',title:'Ruleta',description:'La ruleta eligió a: @usuario',footer:'Resultado aleatorio'}));
+  set('global-preview-quote',globalEmbed({color:'#B5FDFF',author:'🕵️ Abo · ¿Quién dijo esto?',title:'¿Quién dijo esto?',description:'> “La frase misteriosa aparece aquí…”',buttons:[{text:'Responder'},{text:'Ver resultado',cls:'style-primary'}],footer:'Adivina quién lo dijo'}));
+  set('global-preview-help',globalEmbed({color:'#B5FDFF',author:'📚 Abo · Ayuda',title:'Comandos de Abo',description:'Selecciona una categoría para ver los comandos disponibles.',buttons:[{text:'General'},{text:'Moderación'},{text:'Diversión'}],footer:'Página 1 de 3'}));
+  set('global-preview-servers',globalEmbed({color:'#B5FDFF',author:'🌐 Abo · Servidores',title:'Tus servidores',description:'Selecciona un servidor para administrarlo desde el dashboard.',buttons:[{text:'◀'},{text:'▶'}],footer:'Página 1'}));
+}
 function loadQuestionSettings(){
   Promise.all([apiFetch('/api/questions/'+GUILD), loadQuestionChannels()]).then(([s])=>{
     setVal('pq-channel', s.channel_id||'');
@@ -969,6 +1037,27 @@ function testQuestions(){
 }
 
 let motyRules={limit:5,min:2};
+let motyPreviewEvent=null;
+function updateMotyPreview(event=motyPreviewEvent){
+  motyPreviewEvent=event||null;
+  const voting=motyPreviewEvent?.status==='voting';
+  const title=document.getElementById('moty-preview-title');
+  const description=document.getElementById('moty-preview-description');
+  const image=document.getElementById('moty-preview-image');
+  const categories=document.getElementById('moty-preview-categories');
+  if(!title||!description||!image||!categories)return;
+  title.textContent=voting?'MOTY • Votaciones':'MOTY • Nominaciones';
+  description.textContent=voting?'Vota por tu favorito en cada categoría. Tu voto es anónimo.':'Selecciona una categoría y elige a un miembro.';
+  const imageUrl=getVal('moty-image-url').trim();
+  image.src=imageUrl; image.style.display=/^https?:\/\//i.test(imageUrl)?'block':'none';
+  const names=[['mejor_miembro','MEJOR MIEMBRO DEL SERVIDOR'],['amigable','El más amigable del servidor'],['funable','El más funable del servidor']];
+  const source=motyPreviewEvent?(voting?(motyPreviewEvent.candidates||[]):(motyPreviewEvent.nominations||[])):[];
+  categories.innerHTML=names.map(([key,name])=>{
+    const rows=source.filter(row=>(row.category||'mejor_miembro')===key).slice(0,5);
+    const list=rows.length?rows.map((row,index)=>`${index+1}. @${esc(row.user_name||row.nominee_id)}`).join('\n'):'Sin candidatos todavía';
+    return `<div class="moty-preview-category"><h4>${esc(name)}</h4><div class="moty-preview-list">${esc(list)}</div><div class="moty-preview-select">${voting?'Elige un nominado  ›':'Nominar  ›'}</div></div>`;
+  }).join('');
+}
 function loadMoty(){
   Promise.all([apiFetch('/api/moty/'+GUILD),loadQuestionChannels()]).then(([d])=>{
     setVal('moty-channel',d.channel_id||'');
@@ -986,7 +1075,9 @@ function loadMoty(){
       if(active.status==='voting') endV.style.display='block';
       if(refreshBtn && !active.is_test && ['nominations','voting'].includes(active.status)) refreshBtn.style.display='block';
     } else {status.textContent='Sin iniciar';status.className='tag tag-closed';start.disabled=false;start.textContent='INICIAR MOTY';stop.style.display='none';}
+    motyPreviewEvent=active||null;
     renderMotyResults(d.events||[]);
+    updateMotyPreview();
   }).catch(e=>toast(e.message||'No se pudo cargar MOTY','error'));
 }
 function saveMoty(){
