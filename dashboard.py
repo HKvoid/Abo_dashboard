@@ -108,6 +108,18 @@ async def _init_pool_inner():
     async with _pool.acquire() as connection:
         await connection.execute(ABO_SCHEMA)
         await connection.execute(RUMI_SCHEMA)
+        await connection.execute("""ALTER TABLE rumi_voice_config
+            ADD COLUMN IF NOT EXISTS creator_channel_id BIGINT,
+            ADD COLUMN IF NOT EXISTS category_id BIGINT,
+            ADD COLUMN IF NOT EXISTS default_name TEXT NOT NULL DEFAULT 'Sala de {owner}',
+            ADD COLUMN IF NOT EXISTS default_limit SMALLINT NOT NULL DEFAULT 0,
+            ADD COLUMN IF NOT EXISTS default_privacy TEXT NOT NULL DEFAULT 'public',
+            ADD COLUMN IF NOT EXISTS panel_enabled BOOLEAN NOT NULL DEFAULT TRUE,
+            ADD COLUMN IF NOT EXISTS welcome_channel_id BIGINT,
+            ADD COLUMN IF NOT EXISTS farewell_channel_id BIGINT,
+            ADD COLUMN IF NOT EXISTS sibling_channels BIGINT[] NOT NULL DEFAULT ARRAY[]::BIGINT[],
+            ADD COLUMN IF NOT EXISTS sibling_enabled BOOLEAN NOT NULL DEFAULT TRUE,
+            ADD COLUMN IF NOT EXISTS updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()""")
         await connection.execute("""CREATE TABLE IF NOT EXISTS bot_status (
             id SMALLINT PRIMARY KEY DEFAULT 1 CHECK (id = 1), version TEXT NOT NULL DEFAULT '2.0',
             online BOOLEAN NOT NULL DEFAULT FALSE, guild_count INTEGER NOT NULL DEFAULT 0,
@@ -1852,6 +1864,13 @@ def clear_all_memory(guild_id):
 
 # ── Rumi (bot hermano) ────────────────────────────────────────────────────────
 RUMI_PRIVACIES = {"public", "private", "allowlist"}
+RUMI_MODULES = {
+    "levels": "Niveles y XP",
+    "rooms": "Salas temporales",
+    "welcome": "Bienvenida y despedida",
+    "sibling": "Dinámica entre hermanos",
+    "memory": "Memoria compartida",
+}
 
 
 async def _rumi_guild_channels(guild_id):
@@ -1888,6 +1907,44 @@ def get_rumi_config(guild_id):
         "ranking": [{"user_id": str(r["user_id"]), "xp": int(r["xp"]), "level": r["level"], "streak": r["streak"]} for r in ranking],
         "totals": dict(totals) if totals else {},
     })
+
+
+@app.get("/api/rumi/<int:guild_id>/modules")
+@require_auth
+def get_rumi_modules(guild_id):
+    rows = run_async(_fetch(
+        "SELECT module, enabled FROM rumi_module_config WHERE guild_id=$1", guild_id))
+    saved = {str(row["module"]): bool(row["enabled"]) for row in rows}
+    return jsonify({"modules": [
+        {"key": key, "name": name, "enabled": saved.get(key, True)}
+        for key, name in RUMI_MODULES.items()
+    ]})
+
+
+@app.post("/api/rumi/<int:guild_id>/modules")
+@require_auth
+def save_rumi_modules(guild_id):
+    body = request.get_json(force=True) or {}
+    values = body.get("modules")
+    if not isinstance(values, dict):
+        return jsonify({"error": "La configuración de módulos no es válida"}), 400
+    unknown = [str(key) for key in values if str(key) not in RUMI_MODULES]
+    if unknown:
+        return jsonify({"error": "Módulo no válido: " + ", ".join(unknown)}), 400
+    async def _save():
+        async with _pool.acquire() as conn:
+            async with conn.transaction():
+                for key in RUMI_MODULES:
+                    if key in values:
+                        await conn.execute(
+                            """INSERT INTO rumi_module_config (guild_id, module, enabled)
+                               VALUES ($1,$2,$3)
+                               ON CONFLICT (guild_id,module) DO UPDATE
+                               SET enabled=EXCLUDED.enabled, updated_at=NOW()""",
+                            guild_id, key, bool(values[key]),
+                        )
+    run_async(_save())
+    return jsonify({"ok": True})
 
 
 @app.post("/api/rumi/<int:guild_id>")

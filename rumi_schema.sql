@@ -42,6 +42,14 @@ CREATE TABLE IF NOT EXISTS rumi_voice_config (
     updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
+CREATE TABLE IF NOT EXISTS rumi_module_config (
+    guild_id BIGINT NOT NULL,
+    module TEXT NOT NULL,
+    enabled BOOLEAN NOT NULL DEFAULT TRUE,
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    PRIMARY KEY (guild_id, module)
+);
+
 CREATE TABLE IF NOT EXISTS rumi_temp_rooms (
     guild_id BIGINT NOT NULL,
     channel_id BIGINT PRIMARY KEY,
