@@ -119,6 +119,7 @@ async def _init_pool_inner():
             ADD COLUMN IF NOT EXISTS farewell_channel_id BIGINT,
             ADD COLUMN IF NOT EXISTS sibling_channels BIGINT[] NOT NULL DEFAULT ARRAY[]::BIGINT[],
             ADD COLUMN IF NOT EXISTS sibling_enabled BOOLEAN NOT NULL DEFAULT TRUE,
+            ADD COLUMN IF NOT EXISTS levelup_channel_id BIGINT,
             ADD COLUMN IF NOT EXISTS updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()""")
         await connection.execute("""CREATE TABLE IF NOT EXISTS bot_status (
             id SMALLINT PRIMARY KEY DEFAULT 1 CHECK (id = 1), version TEXT NOT NULL DEFAULT '2.0',
@@ -1899,7 +1900,7 @@ def get_rumi_config(guild_id):
                   COUNT(*) FILTER (WHERE last_active_date >= CURRENT_DATE)::int AS active_today
            FROM rumi_user_stats WHERE guild_id=$1""", guild_id))
     config = {key: row[key] for key in row.keys()} if row else {}
-    for key in ("creator_channel_id", "category_id", "welcome_channel_id", "farewell_channel_id"):
+    for key in ("creator_channel_id", "category_id", "welcome_channel_id", "farewell_channel_id", "levelup_channel_id"):
         config[key] = str(config[key]) if config.get(key) else None
     config["sibling_channels"] = [str(c) for c in (config.get("sibling_channels") or [])]
     return jsonify({
@@ -1960,6 +1961,7 @@ def save_rumi_config(guild_id):
         category = _rumi_opt_int(body.get("category_id"), "categoría", {4}, channels)
         welcome = _rumi_opt_int(body.get("welcome_channel_id"), "bienvenida", {0, 5}, channels)
         farewell = _rumi_opt_int(body.get("farewell_channel_id"), "despedida", {0, 5}, channels)
+        levelup = _rumi_opt_int(body.get("levelup_channel_id"), "anuncios de nivel", {0, 5}, channels)
         sibling_raw = body.get("sibling_channels") or []
         if not isinstance(sibling_raw, list) or len(sibling_raw) > 10:
             raise ValueError("Puedes elegir hasta 10 canales para la dinámica de hermanos")
@@ -1977,16 +1979,16 @@ def save_rumi_config(guild_id):
     run_async(_execute(
         """INSERT INTO rumi_voice_config (guild_id, creator_channel_id, category_id, default_name, default_limit,
                default_privacy, panel_enabled, welcome_channel_id, farewell_channel_id, sibling_channels,
-               sibling_enabled, updated_at)
-           VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,NOW())
+               sibling_enabled, levelup_channel_id, updated_at)
+           VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,NOW())
            ON CONFLICT (guild_id) DO UPDATE SET creator_channel_id=EXCLUDED.creator_channel_id,
                category_id=EXCLUDED.category_id, default_name=EXCLUDED.default_name,
                default_limit=EXCLUDED.default_limit, default_privacy=EXCLUDED.default_privacy,
                panel_enabled=EXCLUDED.panel_enabled, welcome_channel_id=EXCLUDED.welcome_channel_id,
                farewell_channel_id=EXCLUDED.farewell_channel_id, sibling_channels=EXCLUDED.sibling_channels,
-               sibling_enabled=EXCLUDED.sibling_enabled, updated_at=NOW()""",
+               sibling_enabled=EXCLUDED.sibling_enabled, levelup_channel_id=EXCLUDED.levelup_channel_id, updated_at=NOW()""",
         guild_id, creator, category, name, limit, privacy, bool(body.get("panel_enabled", True)),
-        welcome, farewell, [s for s in siblings if s], bool(body.get("sibling_enabled", True)),
+        welcome, farewell, [s for s in siblings if s], bool(body.get("sibling_enabled", True)), levelup,
     ))
     return jsonify({"ok": True})
 

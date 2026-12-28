@@ -39,6 +39,7 @@ CREATE TABLE IF NOT EXISTS rumi_voice_config (
     farewell_channel_id BIGINT,
     sibling_channels BIGINT[] NOT NULL DEFAULT ARRAY[]::BIGINT[],
     sibling_enabled BOOLEAN NOT NULL DEFAULT TRUE,
+    levelup_channel_id BIGINT,
     updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
