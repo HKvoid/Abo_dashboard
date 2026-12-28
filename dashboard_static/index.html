@@ -333,6 +333,12 @@ body{background:radial-gradient(circle at 78% 0%,rgba(22,230,245,.07),transparen
       <div class="section-heading">Rumi · Resumen</div>
       <div class="section-sub">Actividad general de Rumi: niveles, XP, rachas y estado de la configuración.</div>
       <div class="card"><div class="card-title">📊 Actividad</div><div class="hint" id="rm-totals">Cargando…</div><div id="rm-ranking" style="margin-top:12px"></div></div>
+      <div class="card">
+        <div class="card-title">⚙️ Módulos de Rumi</div>
+        <div class="hint" style="margin-bottom:14px">Desactivar un módulo detiene sus eventos y comandos en este servidor. Los datos existentes no se eliminan.</div>
+        <div id="rm-modules"></div>
+        <div class="actions-bar"><button class="btn btn-primary" type="button" onclick="saveRumiModules()">Guardar módulos</button></div>
+      </div>
     </div>
 
     <!-- ═══ RUMI: SALAS ═══ -->
@@ -1864,11 +1870,13 @@ function drawChart(t,w){
 }
 
 // ── Rumi ──────────────────────────────────────────────────────────────────────
-let RUMI_VOICE=[], RUMI_TEXT=[];
+let RUMI_VOICE=[], RUMI_TEXT=[], RUMI_READY=false, RUMI_LOAD_SEQ=0;
 function rumiChannelOptions(list, selected, empty, prefix='#'){ return `<option value="">${empty||'— Ninguno —'}</option>`+list.map(c=>`<option value="${esc(c.id)}" ${String(selected||'')===String(c.id)?'selected':''}>${c.category?esc(c.category)+' · ':''}${prefix}${esc(c.name)}</option>`).join(''); }
 async function loadRumi(){
+  const seq=++RUMI_LOAD_SEQ; RUMI_READY=false;
   try{
-    const [ch, data, rewards, excluded, memory, roles]=await Promise.all([apiFetch('/api/channels/'+GUILD), apiFetch('/api/rumi/'+GUILD), apiFetch('/api/rumi/'+GUILD+'/rewards'), apiFetch('/api/rumi/'+GUILD+'/excluded'), apiFetch('/api/rumi/'+GUILD+'/memory'), apiFetch('/api/roles/'+GUILD)]);
+    const [ch, data, rewards, excluded, memory, roles, modules]=await Promise.all([apiFetch('/api/channels/'+GUILD), apiFetch('/api/rumi/'+GUILD), apiFetch('/api/rumi/'+GUILD+'/rewards'), apiFetch('/api/rumi/'+GUILD+'/excluded'), apiFetch('/api/rumi/'+GUILD+'/memory'), apiFetch('/api/roles/'+GUILD), apiFetch('/api/rumi/'+GUILD+'/modules')]);
+    if(seq!==RUMI_LOAD_SEQ) return;
     RUMI_VOICE=ch.voice_channels||[]; const text=ch.channels||[], cats=ch.categories||[], c=data.config||{}; RUMI_TEXT=text;
     document.getElementById('rm-creator').innerHTML=rumiChannelOptions(RUMI_VOICE,c.creator_channel_id,'— Selecciona un canal de voz —','🔊 ');
     document.getElementById('rm-category').innerHTML='<option value="">Misma categoría del canal creador</option>'+cats.map(x=>`<option value="${esc(x.id)}" ${String(c.category_id||'')===String(x.id)?'selected':''}>${esc(x.name)}</option>`).join('');
@@ -1889,8 +1897,10 @@ async function loadRumi(){
     document.getElementById('rm-ranking').innerHTML=(data.ranking||[]).length?`<table class="tbl" style="width:100%"><thead><tr><th>#</th><th>Usuario</th><th>Nivel</th><th>XP</th><th>Racha</th></tr></thead><tbody>${data.ranking.map((r,i)=>`<tr><td>${i+1}</td><td>${usr(r.user_id)}</td><td>${r.level}</td><td>${Number(r.xp).toLocaleString()}</td><td>🔥 ${r.streak}</td></tr>`).join('')}</tbody></table>`:'<div class="empty">Todavía no hay XP registrada.</div>';
     document.getElementById('rm-rewards').innerHTML=rewards.length?rewards.map(r=>`<div class="feed-item" style="display:flex;justify-content:space-between;align-items:center"><div>Nivel <b>${r.level}</b> → ${esc((window.RUMI_ROLES||{})[String(r.role_id)]||('Rol '+r.role_id))} ${r.announce?'':'· sin anuncio'}</div><button class="btn btn-danger btn-sm" type="button" onclick="deleteRumiReward(${r.level})">Eliminar</button></div>`).join(''):'<div class="empty">Sin recompensas configuradas.</div>';
     document.getElementById('rm-memory').innerHTML=memory.length?memory.map(m=>`<div class="feed-item" style="display:flex;justify-content:space-between;gap:12px;align-items:center"><div>${esc(m.content)}<br><small>${ago(m.updated_at)}</small></div><button class="btn btn-danger btn-sm" type="button" onclick="deleteRumiMemory(${m.id})">Eliminar</button></div>`).join(''):'<div class="empty">Sin memoria pública.</div>';
+    document.getElementById('rm-modules').innerHTML=(modules.modules||[]).map(m=>`<div class="toggle-row"><div class="toggle-info"><strong>${esc(m.name)}</strong><span>${m.enabled?'Activo':'Desactivado'}</span></div><label class="toggle"><input type="checkbox" data-rumi-module="${esc(m.key)}" ${m.enabled?'checked':''}><span class="toggle-track"></span><span class="toggle-thumb"></span></label></div>`).join('');
+    RUMI_READY=true;
     hydrateUsers();
-  }catch(e){ toast(e.message||'No se pudo cargar Rumi','error'); }
+  }catch(e){ if(seq===RUMI_LOAD_SEQ){ RUMI_READY=false; toast(e.message||'No se pudo cargar Rumi','error'); } }
 }
 function rumiConfigPayload(){
   return {
@@ -1901,7 +1911,25 @@ function rumiConfigPayload(){
     sibling_enabled:getCheck('rm-sibling-enabled')
   };
 }
-function saveRumiConfig(){ apiFetch('/api/rumi/'+GUILD,{method:'POST',body:JSON.stringify(rumiConfigPayload())}).then(()=>{toast('Configuración de Rumi guardada ✅'); loadRumi();}).catch(e=>toast(e.message||'No se pudo guardar','error')); }
+async function saveRumiModules(){
+  if(!RUMI_READY){ toast('Espera a que Rumi termine de cargar antes de guardar','error'); return; }
+  const modules={};
+  document.querySelectorAll('[data-rumi-module]').forEach(input=>{ modules[input.dataset.rumiModule]=input.checked; });
+  try{ await apiFetch('/api/rumi/'+GUILD+'/modules',{method:'POST',body:JSON.stringify({modules})}); toast('Módulos de Rumi guardados ✅'); await loadRumi(); }
+  catch(e){ toast(e.message||'No se pudieron guardar los módulos','error'); }
+}
+async function saveRumiConfig(){
+  if(!RUMI_READY){ toast('Espera a que Rumi termine de cargar antes de guardar','error'); return; }
+  try{
+    const payload=rumiConfigPayload();
+    if(!payload.creator_channel_id && !payload.category_id && !payload.welcome_channel_id && !payload.farewell_channel_id && !payload.sibling_channels.length){
+      if(!confirm('La configuración está vacía. ¿Quieres guardar y desactivar esos canales?')) return;
+    }
+    await apiFetch('/api/rumi/'+GUILD,{method:'POST',body:JSON.stringify(payload)});
+    toast('Configuración de Rumi guardada ✅');
+    await loadRumi();
+  }catch(e){ toast(e.message||'No se pudo guardar','error'); }
+}
 function publishRumiPanel(){ const ch=getVal('rm-publish-channel'); if(!ch){toast('Selecciona un canal de texto','error');return;} apiFetch('/api/rumi/'+GUILD+'/publish',{method:'POST',body:JSON.stringify({channel_id:ch})}).then(()=>toast('Panel en cola; Rumi lo publicará en menos de 30 s')).catch(e=>toast(e.message||'No se pudo publicar','error')); }
 function saveRumiReward(){ apiFetch('/api/rumi/'+GUILD+'/rewards',{method:'POST',body:JSON.stringify({level:getVal('rm-reward-level'),role_id:getVal('rm-reward-role'),announce:getCheck('rm-reward-announce')})}).then(()=>{toast('Recompensa guardada ✅'); loadRumi();}).catch(e=>toast(e.message||'No se pudo guardar','error')); }
 function deleteRumiReward(level){ if(!confirm('¿Eliminar esta recompensa?'))return; apiFetch('/api/rumi/'+GUILD+'/rewards/'+level,{method:'DELETE'}).then(()=>loadRumi()).catch(e=>toast(e.message,'error')); }
