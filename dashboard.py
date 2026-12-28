@@ -108,6 +108,24 @@ async def _init_pool_inner():
     async with _pool.acquire() as connection:
         await connection.execute(ABO_SCHEMA)
         await connection.execute(RUMI_SCHEMA)
+        await connection.execute("""CREATE TABLE IF NOT EXISTS rumi_level_config (
+            guild_id BIGINT PRIMARY KEY,
+            messages_enabled BOOLEAN NOT NULL DEFAULT TRUE,
+            voice_enabled BOOLEAN NOT NULL DEFAULT TRUE,
+            message_xp_min INTEGER NOT NULL DEFAULT 15 CHECK (message_xp_min BETWEEN 0 AND 10000),
+            message_xp_max INTEGER NOT NULL DEFAULT 25 CHECK (message_xp_max BETWEEN 0 AND 10000),
+            message_cooldown INTEGER NOT NULL DEFAULT 60 CHECK (message_cooldown BETWEEN 0 AND 86400),
+            voice_xp_min INTEGER NOT NULL DEFAULT 10 CHECK (voice_xp_min BETWEEN 0 AND 10000),
+            voice_xp_max INTEGER NOT NULL DEFAULT 20 CHECK (voice_xp_max BETWEEN 0 AND 10000),
+            voice_interval INTEGER NOT NULL DEFAULT 60 CHECK (voice_interval BETWEEN 10 AND 86400),
+            min_message_length INTEGER NOT NULL DEFAULT 3 CHECK (min_message_length BETWEEN 0 AND 1000),
+            no_solo_voice BOOLEAN NOT NULL DEFAULT TRUE,
+            ignore_deafened BOOLEAN NOT NULL DEFAULT TRUE,
+            levelup_message TEXT NOT NULL DEFAULT '✨ {user} subió al nivel **{level}**.',
+            mention_user BOOLEAN NOT NULL DEFAULT TRUE,
+            stack_rewards BOOLEAN NOT NULL DEFAULT TRUE,
+            updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+        )""")
         await connection.execute("""ALTER TABLE rumi_voice_config
             ADD COLUMN IF NOT EXISTS creator_channel_id BIGINT,
             ADD COLUMN IF NOT EXISTS category_id BIGINT,
@@ -1892,6 +1910,7 @@ def _rumi_opt_int(value, label, allowed_types, channels):
 @require_auth
 def get_rumi_config(guild_id):
     row = run_async(_fetchrow("SELECT * FROM rumi_voice_config WHERE guild_id=$1", guild_id))
+    level_row = run_async(_fetchrow("SELECT * FROM rumi_level_config WHERE guild_id=$1", guild_id))
     ranking = run_async(_fetch(
         "SELECT user_id, xp, level, streak FROM rumi_user_stats WHERE guild_id=$1 ORDER BY xp DESC LIMIT 10", guild_id))
     totals = run_async(_fetchrow(
@@ -1903,8 +1922,16 @@ def get_rumi_config(guild_id):
     for key in ("creator_channel_id", "category_id", "welcome_channel_id", "farewell_channel_id", "levelup_channel_id"):
         config[key] = str(config[key]) if config.get(key) else None
     config["sibling_channels"] = [str(c) for c in (config.get("sibling_channels") or [])]
+    level_defaults = {
+        "messages_enabled": True, "voice_enabled": True, "message_xp_min": 15, "message_xp_max": 25,
+        "message_cooldown": 60, "voice_xp_min": 10, "voice_xp_max": 20, "voice_interval": 60,
+        "min_message_length": 3, "no_solo_voice": True, "ignore_deafened": True,
+        "levelup_message": "✨ {user} subió al nivel **{level}**.", "mention_user": True, "stack_rewards": True,
+    }
+    level_config = level_defaults | ({key: level_row[key] for key in level_row.keys()} if level_row else {})
     return jsonify({
         "config": config,
+        "level_config": level_config,
         "ranking": [{"user_id": str(r["user_id"]), "xp": int(r["xp"]), "level": r["level"], "streak": r["streak"]} for r in ranking],
         "totals": dict(totals) if totals else {},
     })
@@ -1976,6 +2003,25 @@ def save_rumi_config(guild_id):
     privacy = str(body.get("default_privacy") or "public")
     if privacy not in RUMI_PRIVACIES:
         return jsonify({"error": "Privacidad no válida"}), 400
+    level_body = body.get("level_config") or {}
+    def bounded_int(key, default, low, high):
+        try:
+            return max(low, min(high, int(level_body.get(key, default))))
+        except (TypeError, ValueError):
+            raise ValueError(f"{key} debe ser un número entre {low} y {high}")
+    try:
+        message_min = bounded_int("message_xp_min", 15, 0, 10000)
+        message_max = bounded_int("message_xp_max", 25, 0, 10000)
+        voice_min = bounded_int("voice_xp_min", 10, 0, 10000)
+        voice_max = bounded_int("voice_xp_max", 20, 0, 10000)
+        message_cooldown = bounded_int("message_cooldown", 60, 0, 86400)
+        voice_interval = bounded_int("voice_interval", 60, 10, 86400)
+        min_message_length = bounded_int("min_message_length", 3, 0, 1000)
+        if message_min > message_max or voice_min > voice_max:
+            raise ValueError("El mínimo de XP no puede superar al máximo")
+    except ValueError as error:
+        return jsonify({"error": str(error)}), 400
+    levelup_message = str(level_body.get("levelup_message") or "✨ {user} subió al nivel **{level}**.").strip()[:500]
     run_async(_execute(
         """INSERT INTO rumi_voice_config (guild_id, creator_channel_id, category_id, default_name, default_limit,
                default_privacy, panel_enabled, welcome_channel_id, farewell_channel_id, sibling_channels,
@@ -1990,7 +2036,27 @@ def save_rumi_config(guild_id):
         guild_id, creator, category, name, limit, privacy, bool(body.get("panel_enabled", True)),
         welcome, farewell, [s for s in siblings if s], bool(body.get("sibling_enabled", True)), levelup,
     ))
-    return jsonify({"ok": True})
+    run_async(_execute(
+        """INSERT INTO rumi_level_config
+           (guild_id, messages_enabled, voice_enabled, message_xp_min, message_xp_max,
+            message_cooldown, voice_xp_min, voice_xp_max, voice_interval, min_message_length,
+            no_solo_voice, ignore_deafened, levelup_message, mention_user, stack_rewards, updated_at)
+           VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,NOW())
+           ON CONFLICT (guild_id) DO UPDATE SET messages_enabled=EXCLUDED.messages_enabled,
+            voice_enabled=EXCLUDED.voice_enabled, message_xp_min=EXCLUDED.message_xp_min,
+            message_xp_max=EXCLUDED.message_xp_max, message_cooldown=EXCLUDED.message_cooldown,
+            voice_xp_min=EXCLUDED.voice_xp_min, voice_xp_max=EXCLUDED.voice_xp_max,
+            voice_interval=EXCLUDED.voice_interval, min_message_length=EXCLUDED.min_message_length,
+            no_solo_voice=EXCLUDED.no_solo_voice, ignore_deafened=EXCLUDED.ignore_deafened,
+            levelup_message=EXCLUDED.levelup_message, mention_user=EXCLUDED.mention_user,
+            stack_rewards=EXCLUDED.stack_rewards, updated_at=NOW()""",
+        guild_id, bool(level_body.get("messages_enabled", True)), bool(level_body.get("voice_enabled", True)),
+        message_min, message_max, message_cooldown, voice_min, voice_max, voice_interval,
+        min_message_length, bool(level_body.get("no_solo_voice", True)), bool(level_body.get("ignore_deafened", True)),
+        levelup_message, bool(level_body.get("mention_user", True)), bool(level_body.get("stack_rewards", True)),
+    ))
+    saved = run_async(_fetchrow("SELECT * FROM rumi_level_config WHERE guild_id=$1", guild_id))
+    return jsonify({"ok": True, "level_config": dict(saved) if saved else {}})
 
 
 @app.post("/api/rumi/<int:guild_id>/publish")

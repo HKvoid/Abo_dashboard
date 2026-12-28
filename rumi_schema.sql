@@ -51,6 +51,25 @@ CREATE TABLE IF NOT EXISTS rumi_module_config (
     PRIMARY KEY (guild_id, module)
 );
 
+CREATE TABLE IF NOT EXISTS rumi_level_config (
+    guild_id BIGINT PRIMARY KEY,
+    messages_enabled BOOLEAN NOT NULL DEFAULT TRUE,
+    voice_enabled BOOLEAN NOT NULL DEFAULT TRUE,
+    message_xp_min INTEGER NOT NULL DEFAULT 15 CHECK (message_xp_min BETWEEN 0 AND 10000),
+    message_xp_max INTEGER NOT NULL DEFAULT 25 CHECK (message_xp_max BETWEEN 0 AND 10000),
+    message_cooldown INTEGER NOT NULL DEFAULT 60 CHECK (message_cooldown BETWEEN 0 AND 86400),
+    voice_xp_min INTEGER NOT NULL DEFAULT 10 CHECK (voice_xp_min BETWEEN 0 AND 10000),
+    voice_xp_max INTEGER NOT NULL DEFAULT 20 CHECK (voice_xp_max BETWEEN 0 AND 10000),
+    voice_interval INTEGER NOT NULL DEFAULT 60 CHECK (voice_interval BETWEEN 10 AND 86400),
+    min_message_length INTEGER NOT NULL DEFAULT 3 CHECK (min_message_length BETWEEN 0 AND 1000),
+    no_solo_voice BOOLEAN NOT NULL DEFAULT TRUE,
+    ignore_deafened BOOLEAN NOT NULL DEFAULT TRUE,
+    levelup_message TEXT NOT NULL DEFAULT '✨ {user} subió al nivel **{level}**.',
+    mention_user BOOLEAN NOT NULL DEFAULT TRUE,
+    stack_rewards BOOLEAN NOT NULL DEFAULT TRUE,
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
 CREATE TABLE IF NOT EXISTS rumi_temp_rooms (
     guild_id BIGINT NOT NULL,
     channel_id BIGINT PRIMARY KEY,
