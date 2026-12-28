@@ -26,6 +26,9 @@ from werkzeug.middleware.proxy_fix import ProxyFix
 SCHEMA_PATH = os.path.join(os.path.dirname(__file__), "dashboard_schema.sql")
 with open(SCHEMA_PATH, encoding="utf-8") as schema_file:
     ABO_SCHEMA = schema_file.read()
+RUMI_SCHEMA_PATH = os.path.join(os.path.dirname(__file__), "rumi_schema.sql")
+with open(RUMI_SCHEMA_PATH, encoding="utf-8") as schema_file:
+    RUMI_SCHEMA = schema_file.read()
 
 load_dotenv()
 
@@ -104,6 +107,7 @@ async def _init_pool_inner():
     )
     async with _pool.acquire() as connection:
         await connection.execute(ABO_SCHEMA)
+        await connection.execute(RUMI_SCHEMA)
         await connection.execute("""CREATE TABLE IF NOT EXISTS bot_status (
             id SMALLINT PRIMARY KEY DEFAULT 1 CHECK (id = 1), version TEXT NOT NULL DEFAULT '2.0',
             online BOOLEAN NOT NULL DEFAULT FALSE, guild_count INTEGER NOT NULL DEFAULT 0,
@@ -1107,7 +1111,13 @@ def get_guild_channels(guild_id):
             "position": channel.get("position", 0),
         })
     result.sort(key=lambda item: (item["category"].lower(), item["position"], item["name"].lower()))
-    return jsonify({"channels": result, "categories": category_result})
+    voice = [
+        {"id": str(c["id"]), "name": c.get("name", "voz"), "category": categories.get(str(c.get("parent_id")), ""),
+         "position": c.get("position", 0)}
+        for c in channels if c.get("type") == 2
+    ]
+    voice.sort(key=lambda item: (item["category"].lower(), item["position"], item["name"].lower()))
+    return jsonify({"channels": result, "voice_channels": voice, "categories": category_result})
 
 
 @app.get("/api/members/<int:guild_id>")
@@ -1837,6 +1847,209 @@ def clear_user_memory(guild_id, user_id):
 @require_auth
 def clear_all_memory(guild_id):
     run_async(_execute("DELETE FROM memory WHERE guild_id=$1", guild_id))
+    return jsonify({"ok": True})
+
+
+# ── Rumi (bot hermano) ────────────────────────────────────────────────────────
+RUMI_PRIVACIES = {"public", "private", "allowlist"}
+
+
+async def _rumi_guild_channels(guild_id):
+    channels = await _discord_request("GET", f"https://discord.com/api/v10/guilds/{guild_id}/channels")
+    return {str(c["id"]): c for c in channels}
+
+
+def _rumi_opt_int(value, label, allowed_types, channels):
+    raw = str(value or "").strip()
+    if not raw:
+        return None
+    if not raw.isdigit() or raw not in channels or channels[raw].get("type") not in allowed_types:
+        raise ValueError(f"El canal de {label} no es válido para este servidor")
+    return int(raw)
+
+
+@app.get("/api/rumi/<int:guild_id>")
+@require_auth
+def get_rumi_config(guild_id):
+    row = run_async(_fetchrow("SELECT * FROM rumi_voice_config WHERE guild_id=$1", guild_id))
+    ranking = run_async(_fetch(
+        "SELECT user_id, xp, level, streak FROM rumi_user_stats WHERE guild_id=$1 ORDER BY xp DESC LIMIT 10", guild_id))
+    totals = run_async(_fetchrow(
+        """SELECT COUNT(*)::int AS users, COALESCE(SUM(message_xp),0)::bigint AS message_xp,
+                  COALESCE(SUM(voice_xp),0)::bigint AS voice_xp,
+                  COUNT(*) FILTER (WHERE last_active_date >= CURRENT_DATE)::int AS active_today
+           FROM rumi_user_stats WHERE guild_id=$1""", guild_id))
+    config = {key: row[key] for key in row.keys()} if row else {}
+    for key in ("creator_channel_id", "category_id", "welcome_channel_id", "farewell_channel_id"):
+        config[key] = str(config[key]) if config.get(key) else None
+    config["sibling_channels"] = [str(c) for c in (config.get("sibling_channels") or [])]
+    return jsonify({
+        "config": config,
+        "ranking": [{"user_id": str(r["user_id"]), "xp": int(r["xp"]), "level": r["level"], "streak": r["streak"]} for r in ranking],
+        "totals": dict(totals) if totals else {},
+    })
+
+
+@app.post("/api/rumi/<int:guild_id>")
+@require_auth
+def save_rumi_config(guild_id):
+    body = request.get_json(force=True) or {}
+    try:
+        channels = run_async(_rumi_guild_channels(guild_id))
+    except RuntimeError as error:
+        return jsonify({"error": str(error)}), 502
+    try:
+        creator = _rumi_opt_int(body.get("creator_channel_id"), "creador", {2}, channels)
+        category = _rumi_opt_int(body.get("category_id"), "categoría", {4}, channels)
+        welcome = _rumi_opt_int(body.get("welcome_channel_id"), "bienvenida", {0, 5}, channels)
+        farewell = _rumi_opt_int(body.get("farewell_channel_id"), "despedida", {0, 5}, channels)
+        sibling_raw = body.get("sibling_channels") or []
+        if not isinstance(sibling_raw, list) or len(sibling_raw) > 10:
+            raise ValueError("Puedes elegir hasta 10 canales para la dinámica de hermanos")
+        siblings = [_rumi_opt_int(c, "dinámica", {0, 5}, channels) for c in sibling_raw]
+    except ValueError as error:
+        return jsonify({"error": str(error)}), 400
+    name = str(body.get("default_name") or "Sala de {owner}").strip()[:100] or "Sala de {owner}"
+    try:
+        limit = max(0, min(99, int(body.get("default_limit") or 0)))
+    except (TypeError, ValueError):
+        return jsonify({"error": "El límite debe ser un número entre 0 y 99"}), 400
+    privacy = str(body.get("default_privacy") or "public")
+    if privacy not in RUMI_PRIVACIES:
+        return jsonify({"error": "Privacidad no válida"}), 400
+    run_async(_execute(
+        """INSERT INTO rumi_voice_config (guild_id, creator_channel_id, category_id, default_name, default_limit,
+               default_privacy, panel_enabled, welcome_channel_id, farewell_channel_id, sibling_channels,
+               sibling_enabled, updated_at)
+           VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,NOW())
+           ON CONFLICT (guild_id) DO UPDATE SET creator_channel_id=EXCLUDED.creator_channel_id,
+               category_id=EXCLUDED.category_id, default_name=EXCLUDED.default_name,
+               default_limit=EXCLUDED.default_limit, default_privacy=EXCLUDED.default_privacy,
+               panel_enabled=EXCLUDED.panel_enabled, welcome_channel_id=EXCLUDED.welcome_channel_id,
+               farewell_channel_id=EXCLUDED.farewell_channel_id, sibling_channels=EXCLUDED.sibling_channels,
+               sibling_enabled=EXCLUDED.sibling_enabled, updated_at=NOW()""",
+        guild_id, creator, category, name, limit, privacy, bool(body.get("panel_enabled", True)),
+        welcome, farewell, [s for s in siblings if s], bool(body.get("sibling_enabled", True)),
+    ))
+    return jsonify({"ok": True})
+
+
+@app.post("/api/rumi/<int:guild_id>/publish")
+@require_auth
+def publish_rumi_panel(guild_id):
+    body = request.get_json(force=True) or {}
+    try:
+        channels = run_async(_rumi_guild_channels(guild_id))
+        channel_id = _rumi_opt_int(body.get("channel_id"), "panel", {2}, channels)
+    except (ValueError, RuntimeError) as error:
+        return jsonify({"error": str(error)}), 400
+    if not channel_id:
+        return jsonify({"error": "Selecciona un canal de voz"}), 400
+    run_async(_execute(
+        """INSERT INTO shared_bot_events (guild_id, source_bot, event_type, payload)
+           VALUES ($1,'abo','publish_panel',$2::jsonb)""",
+        guild_id, json.dumps({"channel_id": channel_id})))
+    return jsonify({"ok": True})
+
+
+@app.get("/api/rumi/<int:guild_id>/rewards")
+@require_auth
+def get_rumi_rewards(guild_id):
+    rows = run_async(_fetch(
+        "SELECT level, role_id::text AS role_id, announce FROM rumi_level_rewards WHERE guild_id=$1 ORDER BY level", guild_id))
+    return jsonify([dict(r) for r in rows])
+
+
+@app.post("/api/rumi/<int:guild_id>/rewards")
+@require_auth
+def save_rumi_reward(guild_id):
+    body = request.get_json(force=True) or {}
+    try:
+        level = int(body.get("level"))
+        if not 1 <= level <= 500:
+            raise ValueError
+    except (TypeError, ValueError):
+        return jsonify({"error": "El nivel debe estar entre 1 y 500"}), 400
+    role_id = str(body.get("role_id") or "").strip()
+    try:
+        valid_roles = run_async(_guild_assignable_role_ids(guild_id))
+    except RuntimeError as error:
+        return jsonify({"error": str(error)}), 502
+    if role_id not in valid_roles:
+        return jsonify({"error": "Ese rol no pertenece al servidor o es administrado"}), 400
+    run_async(_execute(
+        """INSERT INTO rumi_level_rewards (guild_id, level, role_id, announce) VALUES ($1,$2,$3,$4)
+           ON CONFLICT (guild_id, level) DO UPDATE SET role_id=EXCLUDED.role_id, announce=EXCLUDED.announce""",
+        guild_id, level, int(role_id), bool(body.get("announce", True))))
+    return jsonify({"ok": True})
+
+
+@app.delete("/api/rumi/<int:guild_id>/rewards/<int:level>")
+@require_auth
+def delete_rumi_reward(guild_id, level):
+    run_async(_execute("DELETE FROM rumi_level_rewards WHERE guild_id=$1 AND level=$2", guild_id, level))
+    return jsonify({"ok": True})
+
+
+@app.get("/api/rumi/<int:guild_id>/excluded")
+@require_auth
+def get_rumi_excluded(guild_id):
+    rows = run_async(_fetch(
+        "SELECT channel_id::text AS channel_id FROM rumi_excluded_channels WHERE guild_id=$1", guild_id))
+    return jsonify({"excluded_channel_ids": [r["channel_id"] for r in rows]})
+
+
+@app.post("/api/rumi/<int:guild_id>/excluded")
+@require_auth
+def save_rumi_excluded(guild_id):
+    body = request.get_json(force=True) or {}
+    raw = body.get("excluded_channel_ids", [])
+    if not isinstance(raw, list):
+        return jsonify({"error": "Lista no válida"}), 400
+    try:
+        channels = run_async(_rumi_guild_channels(guild_id))
+    except RuntimeError as error:
+        return jsonify({"error": str(error)}), 502
+    try:
+        values = [_rumi_opt_int(c, "XP", {0, 5, 2, 4}, channels) for c in raw]
+    except ValueError as error:
+        return jsonify({"error": str(error)}), 400
+    run_async(_execute("DELETE FROM rumi_excluded_channels WHERE guild_id=$1", guild_id))
+    values = [v for v in values if v]
+    if values:
+        run_async(_execute(
+            "INSERT INTO rumi_excluded_channels (guild_id, channel_id) SELECT $1, UNNEST($2::bigint[]) ON CONFLICT DO NOTHING",
+            guild_id, values))
+    return jsonify({"ok": True})
+
+
+@app.get("/api/rumi/<int:guild_id>/memory")
+@require_auth
+def get_rumi_memory(guild_id):
+    rows = run_async(_fetch(
+        """SELECT id, content, created_at, updated_at FROM shared_bot_memory
+           WHERE guild_id=$1 AND scope='server' AND visibility='public' ORDER BY updated_at DESC LIMIT 100""", guild_id))
+    return jsonify([{"id": r["id"], "content": r["content"], "updated_at": r["updated_at"].isoformat()} for r in rows])
+
+
+@app.post("/api/rumi/<int:guild_id>/memory")
+@require_auth
+def add_rumi_memory(guild_id):
+    content = str((request.get_json(force=True) or {}).get("content") or "").strip()
+    if not (3 <= len(content) <= 300):
+        return jsonify({"error": "El dato debe tener entre 3 y 300 caracteres"}), 400
+    run_async(_execute(
+        """INSERT INTO shared_bot_memory (guild_id, scope, memory_key, content, visibility)
+           VALUES ($1,'server',$2,$3,'public')""",
+        guild_id, f"dashboard:{secrets.token_hex(6)}", content))
+    return jsonify({"ok": True})
+
+
+@app.delete("/api/rumi/<int:guild_id>/memory/<int:memory_id>")
+@require_auth
+def delete_rumi_memory(guild_id, memory_id):
+    run_async(_execute(
+        "DELETE FROM shared_bot_memory WHERE id=$1 AND guild_id=$2 AND scope='server'", memory_id, guild_id))
     return jsonify({"ok": True})
 
 
