@@ -349,8 +349,7 @@ body{background:radial-gradient(circle at 78% 0%,rgba(22,230,245,.07),transparen
         <div class="card-title">🎙️ Salas temporales</div>
         <div class="form-row"><div class="form-group"><label>Canal creador (voz)</label><select id="rm-creator"></select><div class="hint">Al entrar aquí, Rumi crea la sala.</div></div><div class="form-group"><label>Categoría de las salas</label><select id="rm-category"></select></div></div>
         <div class="form-row"><div class="form-group"><label>Nombre por defecto</label><input id="rm-name" maxlength="100" placeholder="Sala de {owner}"><div class="hint">{owner} se reemplaza por el nombre del usuario.</div></div><div class="form-group"><label>Límite por defecto (0 = sin límite)</label><input id="rm-limit" type="number" min="0" max="99" value="0"></div><div class="form-group"><label>Privacidad por defecto</label><select id="rm-privacy"><option value="public">Pública</option><option value="private">Privada</option><option value="allowlist">Solo permitidos</option></select></div></div>
-        <label style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="rm-panel" checked> Enviar panel de botones en cada sala nueva</label>
-        <div class="hint" style="margin-top:14px">La publicación manual del panel se realiza con <code>/vcpanel</code> dentro de Discord.</div>
+        <div class="hint" style="margin-top:14px">El panel no se publica automáticamente. Publícalo una sola vez en el canal predeterminado usando <code>/vcpanel</code> dentro de Discord.</div>
         <div class="actions-bar"><button class="btn btn-primary" type="button" onclick="saveRumiConfig()">Guardar configuración de salas</button></div>
       </div>
     </div>
@@ -363,7 +362,20 @@ body{background:radial-gradient(circle at 78% 0%,rgba(22,230,245,.07),transparen
 
     <!-- ═══ RUMI: NIVELES ═══ -->
     <div class="panel" id="panel-rumi-levels">
-      <div class="section-heading">Rumi · Niveles y XP</div><div class="section-sub">Administra recompensas y exclusiones de experiencia.</div>
+      <div class="section-heading">Rumi · Niveles y XP</div><div class="section-sub">Configura XP al estilo Arcane por servidor, recompensas y exclusiones.</div>
+      <div class="card"><div class="card-title">⚙️ Configuración de experiencia</div><div class="form-row">
+        <div class="form-group"><label>XP mínima por mensaje</label><input id="rm-message-xp-min" type="number" min="0" max="10000"></div>
+        <div class="form-group"><label>XP máxima por mensaje</label><input id="rm-message-xp-max" type="number" min="0" max="10000"></div>
+        <div class="form-group"><label>Cooldown de mensajes (segundos)</label><input id="rm-message-cooldown" type="number" min="0" max="86400"></div>
+      </div><div class="form-row">
+        <div class="form-group"><label>XP mínima por voz</label><input id="rm-voice-xp-min" type="number" min="0" max="10000"></div>
+        <div class="form-group"><label>XP máxima por voz</label><input id="rm-voice-xp-max" type="number" min="0" max="10000"></div>
+        <div class="form-group"><label>Intervalo de voz (segundos)</label><input id="rm-voice-interval" type="number" min="10" max="86400"></div>
+      </div><div class="form-row">
+        <div class="form-group"><label>Longitud mínima del mensaje</label><input id="rm-min-message-length" type="number" min="0" max="1000"></div>
+        <div class="form-group"><label>Mensaje de subida de nivel</label><input id="rm-levelup-message" maxlength="500" placeholder="✨ {user} subió al nivel **{level}**."><div class="hint">Variables: {user}, {level}, {server}.</div></div>
+      </div><div class="form-row"><label><input id="rm-messages-enabled" type="checkbox"> XP por mensajes</label><label><input id="rm-voice-enabled" type="checkbox"> XP por voz</label><label><input id="rm-no-solo-voice" type="checkbox"> No dar XP estando solo en voz</label><label><input id="rm-ignore-deafened" type="checkbox"> Ignorar silenciados/ensordecidos</label><label><input id="rm-mention-user" type="checkbox"> Mencionar al subir de nivel</label><label><input id="rm-stack-rewards" type="checkbox"> Acumular roles de recompensa</label></div>
+      <div class="actions-bar"><button class="btn btn-primary" type="button" onclick="saveRumiConfig()">Guardar configuración de XP</button></div></div>
       <div class="card"><div class="card-title">🏅 Recompensas por nivel</div><div class="form-row"><div class="form-group"><label>Nivel</label><input id="rm-reward-level" type="number" min="1" max="500"></div><div class="form-group"><label>Rol</label><select id="rm-reward-role"></select></div><div class="form-group" style="align-self:flex-end"><label style="display:flex;gap:6px;align-items:center"><input type="checkbox" id="rm-reward-announce" checked> Anunciar</label></div><div class="form-group" style="align-self:flex-end"><button class="btn btn-primary" type="button" onclick="saveRumiReward()">Añadir</button></div></div><div id="rm-rewards"></div></div>
       <div class="card"><div class="card-title">📣 Anuncios de nivel</div><div class="form-group"><label>Canal de anuncios</label><select id="rm-levelup-channel"></select><div class="hint">Si eliges un canal, todos los anuncios de subida de nivel irán allí. Si lo dejas vacío, se publicarán donde se ganó la XP.</div></div><div class="actions-bar"><button class="btn btn-primary" type="button" onclick="saveRumiConfig()">Guardar canal de anuncios</button></div></div>
       <div class="card"><div class="card-title">🚫 Canales sin XP</div><select id="rm-excluded" multiple size="8" style="min-height:170px"></select><div class="hint">Los canales marcados no dan XP ni por mensajes ni por voz.</div><div class="actions-bar"><button class="btn btn-primary" type="button" onclick="saveRumiExcluded()">Guardar</button></div></div>
@@ -1876,9 +1888,14 @@ function rumiChannelOptions(list, selected, empty, prefix='#'){ return `<option 
 async function loadRumi(){
   const seq=++RUMI_LOAD_SEQ; RUMI_READY=false;
   try{
-    const [ch, data, rewards, excluded, memory, roles, modules]=await Promise.all([apiFetch('/api/channels/'+GUILD), apiFetch('/api/rumi/'+GUILD), apiFetch('/api/rumi/'+GUILD+'/rewards'), apiFetch('/api/rumi/'+GUILD+'/excluded'), apiFetch('/api/rumi/'+GUILD+'/memory'), apiFetch('/api/roles/'+GUILD), apiFetch('/api/rumi/'+GUILD+'/modules')]);
+    const results=await Promise.allSettled([apiFetch('/api/channels/'+GUILD), apiFetch('/api/rumi/'+GUILD), apiFetch('/api/rumi/'+GUILD+'/rewards'), apiFetch('/api/rumi/'+GUILD+'/excluded'), apiFetch('/api/rumi/'+GUILD+'/memory'), apiFetch('/api/roles/'+GUILD), apiFetch('/api/rumi/'+GUILD+'/modules')]);
     if(seq!==RUMI_LOAD_SEQ) return;
-    RUMI_VOICE=ch.voice_channels||[]; const text=ch.channels||[], cats=ch.categories||[], c=data.config||{}; RUMI_TEXT=text;
+    const required=(index,label)=>{ const result=results[index]; if(result.status!=='fulfilled') throw new Error(label+': '+(result.reason?.message||'error de API')); return result.value; };
+    const optional=(index,fallback)=>results[index].status==='fulfilled'?results[index].value:fallback;
+    const ch=required(0,'No se pudieron cargar los canales');
+    const data=required(1,'No se pudo cargar la configuración de Rumi');
+    const rewards=optional(2,[]), excluded=optional(3,{excluded_channel_ids:[]}), memory=optional(4,[]), roles=optional(5,{roles:[]}), modules=optional(6,{modules:[]});
+    RUMI_VOICE=ch.voice_channels||[]; const text=ch.channels||[], cats=ch.categories||[], c=data.config||{}, lc=data.level_config||{}; RUMI_TEXT=text;
     document.getElementById('rm-creator').innerHTML=rumiChannelOptions(RUMI_VOICE,c.creator_channel_id,'— Selecciona un canal de voz —','🔊 ');
     document.getElementById('rm-category').innerHTML='<option value="">Misma categoría del canal creador</option>'+cats.map(x=>`<option value="${esc(x.id)}" ${String(c.category_id||'')===String(x.id)?'selected':''}>${esc(x.name)}</option>`).join('');
     document.getElementById('rm-welcome').innerHTML=rumiChannelOptions(text,c.welcome_channel_id);
@@ -1890,7 +1907,11 @@ async function loadRumi(){
     const all=[...cats.map(x=>({...x,name:'📁 '+x.name})),...text,...RUMI_VOICE];
     document.getElementById('rm-excluded').innerHTML=all.map(x=>`<option value="${esc(x.id)}" ${excl.has(String(x.id))?'selected':''}>${x.category?esc(x.category)+' · ':''}${esc(x.name)}</option>`).join('');
     setVal('rm-name',c.default_name||'Sala de {owner}'); setVal('rm-limit',c.default_limit??0); setVal('rm-privacy',c.default_privacy||'public');
-    setCheck('rm-panel',c.panel_enabled!==false); setCheck('rm-sibling-enabled',c.sibling_enabled!==false);
+    setCheck('rm-sibling-enabled',c.sibling_enabled!==false);
+    setVal('rm-message-xp-min',lc.message_xp_min??15); setVal('rm-message-xp-max',lc.message_xp_max??25); setVal('rm-message-cooldown',lc.message_cooldown??60);
+    setVal('rm-voice-xp-min',lc.voice_xp_min??10); setVal('rm-voice-xp-max',lc.voice_xp_max??20); setVal('rm-voice-interval',lc.voice_interval??60);
+    setVal('rm-min-message-length',lc.min_message_length??3); setVal('rm-levelup-message',lc.levelup_message||'✨ {user} subió al nivel **{level}**.');
+    setCheck('rm-messages-enabled',lc.messages_enabled!==false); setCheck('rm-voice-enabled',lc.voice_enabled!==false); setCheck('rm-no-solo-voice',lc.no_solo_voice!==false); setCheck('rm-ignore-deafened',lc.ignore_deafened!==false); setCheck('rm-mention-user',lc.mention_user!==false); setCheck('rm-stack-rewards',lc.stack_rewards!==false);
     window.RUMI_ROLES=Object.fromEntries((roles.roles||[]).map(r=>[String(r.id),r.name]));
     document.getElementById('rm-reward-role').innerHTML='<option value="">— Selecciona un rol —</option>'+(roles.roles||[]).map(r=>`<option value="${esc(r.id)}">${esc(r.name)}</option>`).join('');
     const t=data.totals||{};
@@ -1901,22 +1922,23 @@ async function loadRumi(){
     document.getElementById('rm-modules').innerHTML=(modules.modules||[]).map(m=>`<div class="toggle-row"><div class="toggle-info"><strong>${esc(m.name)}</strong><span>${m.enabled?'Activo':'Desactivado'}</span></div><label class="toggle"><input type="checkbox" data-rumi-module="${esc(m.key)}" ${m.enabled?'checked':''}><span class="toggle-track"></span><span class="toggle-thumb"></span></label></div>`).join('');
     RUMI_READY=true;
     hydrateUsers();
-  }catch(e){ if(seq===RUMI_LOAD_SEQ){ RUMI_READY=false; toast(e.message||'No se pudo cargar Rumi','error'); } }
+  }catch(e){ if(seq===RUMI_LOAD_SEQ){ RUMI_READY=false; console.error('loadRumi:',e); toast(e.message||'No se pudo cargar Rumi','error'); } }
 }
 function rumiConfigPayload(){
   return {
     creator_channel_id:getVal('rm-creator'), category_id:getVal('rm-category'), default_name:getVal('rm-name'),
-    default_limit:getVal('rm-limit'), default_privacy:getVal('rm-privacy'), panel_enabled:getCheck('rm-panel'),
+    default_limit:getVal('rm-limit'), default_privacy:getVal('rm-privacy'), panel_enabled:false,
     welcome_channel_id:getVal('rm-welcome'), farewell_channel_id:getVal('rm-farewell'),
     sibling_channels:[...document.getElementById('rm-sibling').selectedOptions].map(o=>o.value),
-    sibling_enabled:getCheck('rm-sibling-enabled'), levelup_channel_id:getVal('rm-levelup-channel')
+    sibling_enabled:getCheck('rm-sibling-enabled'), levelup_channel_id:getVal('rm-levelup-channel'),
+    level_config:{messages_enabled:getCheck('rm-messages-enabled'), voice_enabled:getCheck('rm-voice-enabled'), message_xp_min:getVal('rm-message-xp-min'), message_xp_max:getVal('rm-message-xp-max'), message_cooldown:getVal('rm-message-cooldown'), voice_xp_min:getVal('rm-voice-xp-min'), voice_xp_max:getVal('rm-voice-xp-max'), voice_interval:getVal('rm-voice-interval'), min_message_length:getVal('rm-min-message-length'), no_solo_voice:getCheck('rm-no-solo-voice'), ignore_deafened:getCheck('rm-ignore-deafened'), levelup_message:getVal('rm-levelup-message'), mention_user:getCheck('rm-mention-user'), stack_rewards:getCheck('rm-stack-rewards')}
   };
 }
 async function saveRumiModules(){
   if(!RUMI_READY){ toast('Espera a que Rumi termine de cargar antes de guardar','error'); return; }
   const modules={};
   document.querySelectorAll('[data-rumi-module]').forEach(input=>{ modules[input.dataset.rumiModule]=input.checked; });
-  try{ await apiFetch('/api/rumi/'+GUILD+'/modules',{method:'POST',body:JSON.stringify({modules})}); toast('Módulos de Rumi guardados ✅'); await loadRumi(); }
+  try{ await apiFetch('/api/rumi/'+GUILD+'/modules',{method:'POST',body:JSON.stringify({modules})}); toast('Módulos de Rumi guardados ✅'); }
   catch(e){ toast(e.message||'No se pudieron guardar los módulos','error'); }
 }
 async function saveRumiConfig(){
@@ -1928,7 +1950,6 @@ async function saveRumiConfig(){
     }
     await apiFetch('/api/rumi/'+GUILD,{method:'POST',body:JSON.stringify(payload)});
     toast('Configuración de Rumi guardada ✅');
-    await loadRumi();
   }catch(e){ toast(e.message||'No se pudo guardar','error'); }
 }
 function saveRumiReward(){ apiFetch('/api/rumi/'+GUILD+'/rewards',{method:'POST',body:JSON.stringify({level:getVal('rm-reward-level'),role_id:getVal('rm-reward-role'),announce:getCheck('rm-reward-announce')})}).then(()=>{toast('Recompensa guardada ✅'); loadRumi();}).catch(e=>toast(e.message||'No se pudo guardar','error')); }
