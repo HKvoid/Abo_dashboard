@@ -350,7 +350,7 @@ body{background:radial-gradient(circle at 78% 0%,rgba(22,230,245,.07),transparen
         <div class="form-row"><div class="form-group"><label>Canal creador (voz)</label><select id="rm-creator"></select><div class="hint">Al entrar aquí, Rumi crea la sala.</div></div><div class="form-group"><label>Categoría de las salas</label><select id="rm-category"></select></div></div>
         <div class="form-row"><div class="form-group"><label>Nombre por defecto</label><input id="rm-name" maxlength="100" placeholder="Sala de {owner}"><div class="hint">{owner} se reemplaza por el nombre del usuario.</div></div><div class="form-group"><label>Límite por defecto (0 = sin límite)</label><input id="rm-limit" type="number" min="0" max="99" value="0"></div><div class="form-group"><label>Privacidad por defecto</label><select id="rm-privacy"><option value="public">Pública</option><option value="private">Privada</option><option value="allowlist">Solo permitidos</option></select></div></div>
         <label style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="rm-panel" checked> Enviar panel de botones en cada sala nueva</label>
-        <div class="form-row" style="margin-top:14px"><div class="form-group"><label>Publicar panel en canal de texto</label><select id="rm-publish-channel"></select><div class="hint">El embed se publicará aquí; sus botones controlan la sala de voz del usuario.</div></div><div class="form-group" style="align-self:flex-end"><button class="btn btn-ghost" type="button" onclick="publishRumiPanel()">Publicar panel</button></div></div>
+        <div class="hint" style="margin-top:14px">La publicación manual del panel se realiza con <code>/vcpanel</code> dentro de Discord.</div>
         <div class="actions-bar"><button class="btn btn-primary" type="button" onclick="saveRumiConfig()">Guardar configuración de salas</button></div>
       </div>
     </div>
@@ -365,6 +365,7 @@ body{background:radial-gradient(circle at 78% 0%,rgba(22,230,245,.07),transparen
     <div class="panel" id="panel-rumi-levels">
       <div class="section-heading">Rumi · Niveles y XP</div><div class="section-sub">Administra recompensas y exclusiones de experiencia.</div>
       <div class="card"><div class="card-title">🏅 Recompensas por nivel</div><div class="form-row"><div class="form-group"><label>Nivel</label><input id="rm-reward-level" type="number" min="1" max="500"></div><div class="form-group"><label>Rol</label><select id="rm-reward-role"></select></div><div class="form-group" style="align-self:flex-end"><label style="display:flex;gap:6px;align-items:center"><input type="checkbox" id="rm-reward-announce" checked> Anunciar</label></div><div class="form-group" style="align-self:flex-end"><button class="btn btn-primary" type="button" onclick="saveRumiReward()">Añadir</button></div></div><div id="rm-rewards"></div></div>
+      <div class="card"><div class="card-title">📣 Anuncios de nivel</div><div class="form-group"><label>Canal de anuncios</label><select id="rm-levelup-channel"></select><div class="hint">Si eliges un canal, todos los anuncios de subida de nivel irán allí. Si lo dejas vacío, se publicarán donde se ganó la XP.</div></div><div class="actions-bar"><button class="btn btn-primary" type="button" onclick="saveRumiConfig()">Guardar canal de anuncios</button></div></div>
       <div class="card"><div class="card-title">🚫 Canales sin XP</div><select id="rm-excluded" multiple size="8" style="min-height:170px"></select><div class="hint">Los canales marcados no dan XP ni por mensajes ni por voz.</div><div class="actions-bar"><button class="btn btn-primary" type="button" onclick="saveRumiExcluded()">Guardar</button></div></div>
     </div>
 
@@ -1882,7 +1883,7 @@ async function loadRumi(){
     document.getElementById('rm-category').innerHTML='<option value="">Misma categoría del canal creador</option>'+cats.map(x=>`<option value="${esc(x.id)}" ${String(c.category_id||'')===String(x.id)?'selected':''}>${esc(x.name)}</option>`).join('');
     document.getElementById('rm-welcome').innerHTML=rumiChannelOptions(text,c.welcome_channel_id);
     document.getElementById('rm-farewell').innerHTML=rumiChannelOptions(text,c.farewell_channel_id);
-    document.getElementById('rm-publish-channel').innerHTML=rumiChannelOptions(RUMI_TEXT,'','— Selecciona un canal de texto —','#');
+    document.getElementById('rm-levelup-channel').innerHTML=rumiChannelOptions(RUMI_TEXT,c.levelup_channel_id,'— Canal actual —','#');
     const sib=new Set(c.sibling_channels||[]);
     document.getElementById('rm-sibling').innerHTML=text.map(x=>`<option value="${esc(x.id)}" ${sib.has(String(x.id))?'selected':''}>${x.category?esc(x.category)+' · ':''}#${esc(x.name)}</option>`).join('')||'<option disabled>No hay canales de texto</option>';
     const excl=new Set(excluded.excluded_channel_ids||[]);
@@ -1908,7 +1909,7 @@ function rumiConfigPayload(){
     default_limit:getVal('rm-limit'), default_privacy:getVal('rm-privacy'), panel_enabled:getCheck('rm-panel'),
     welcome_channel_id:getVal('rm-welcome'), farewell_channel_id:getVal('rm-farewell'),
     sibling_channels:[...document.getElementById('rm-sibling').selectedOptions].map(o=>o.value),
-    sibling_enabled:getCheck('rm-sibling-enabled')
+    sibling_enabled:getCheck('rm-sibling-enabled'), levelup_channel_id:getVal('rm-levelup-channel')
   };
 }
 async function saveRumiModules(){
@@ -1930,7 +1931,6 @@ async function saveRumiConfig(){
     await loadRumi();
   }catch(e){ toast(e.message||'No se pudo guardar','error'); }
 }
-function publishRumiPanel(){ const ch=getVal('rm-publish-channel'); if(!ch){toast('Selecciona un canal de texto','error');return;} apiFetch('/api/rumi/'+GUILD+'/publish',{method:'POST',body:JSON.stringify({channel_id:ch})}).then(()=>toast('Panel en cola; Rumi lo publicará en menos de 30 s')).catch(e=>toast(e.message||'No se pudo publicar','error')); }
 function saveRumiReward(){ apiFetch('/api/rumi/'+GUILD+'/rewards',{method:'POST',body:JSON.stringify({level:getVal('rm-reward-level'),role_id:getVal('rm-reward-role'),announce:getCheck('rm-reward-announce')})}).then(()=>{toast('Recompensa guardada ✅'); loadRumi();}).catch(e=>toast(e.message||'No se pudo guardar','error')); }
 function deleteRumiReward(level){ if(!confirm('¿Eliminar esta recompensa?'))return; apiFetch('/api/rumi/'+GUILD+'/rewards/'+level,{method:'DELETE'}).then(()=>loadRumi()).catch(e=>toast(e.message,'error')); }
 function saveRumiExcluded(){ const ids=[...document.getElementById('rm-excluded').selectedOptions].map(o=>o.value); apiFetch('/api/rumi/'+GUILD+'/excluded',{method:'POST',body:JSON.stringify({excluded_channel_ids:ids})}).then(()=>toast('Canales sin XP guardados ✅')).catch(e=>toast(e.message,'error')); }
