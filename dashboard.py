@@ -1940,11 +1940,11 @@ def publish_rumi_panel(guild_id):
     body = request.get_json(force=True) or {}
     try:
         channels = run_async(_rumi_guild_channels(guild_id))
-        channel_id = _rumi_opt_int(body.get("channel_id"), "panel", {2}, channels)
+        channel_id = _rumi_opt_int(body.get("channel_id"), "panel", {0, 5}, channels)
     except (ValueError, RuntimeError) as error:
         return jsonify({"error": str(error)}), 400
     if not channel_id:
-        return jsonify({"error": "Selecciona un canal de voz"}), 400
+        return jsonify({"error": "Selecciona un canal de texto"}), 400
     run_async(_execute(
         """INSERT INTO shared_bot_events (guild_id, source_bot, event_type, payload)
            VALUES ($1,'abo','publish_panel',$2::jsonb)""",
