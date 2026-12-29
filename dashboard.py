@@ -2116,6 +2116,72 @@ def delete_rumi_reward(guild_id, level):
     return jsonify({"ok": True})
 
 
+RUMI_METRICS = {"level", "xp", "streak", "voice_hours", "reactions"}
+
+
+@app.get("/api/rumi/<int:guild_id>/extras")
+@require_auth
+def get_rumi_extras(guild_id):
+    streaks = run_async(_fetch("SELECT days, xp, role_id::text AS role_id FROM rumi_streak_rewards WHERE guild_id=$1 ORDER BY days", guild_id))
+    achievements = run_async(_fetch("SELECT id, name, metric, goal, role_id::text AS role_id FROM rumi_achievements WHERE guild_id=$1 ORDER BY id", guild_id))
+    weekly = run_async(_fetchrow("SELECT enabled, channel_id::text AS channel_id, role_id::text AS role_id FROM rumi_weekly_config WHERE guild_id=$1", guild_id))
+    return jsonify({"streaks": [dict(r) for r in streaks], "achievements": [dict(r) for r in achievements],
+                    "weekly": dict(weekly) if weekly else {}})
+
+
+@app.post("/api/rumi/<int:guild_id>/extras")
+@require_auth
+def save_rumi_extra(guild_id):
+    body = request.get_json(force=True) or {}
+    kind = body.get("type")
+    try:
+        role = str(body.get("role_id") or "")
+        if role and role not in run_async(_guild_assignable_role_ids(guild_id)):
+            return jsonify({"error": "Ese rol no pertenece al servidor o es administrado"}), 400
+        role = int(role) if role else None
+        if kind == "streak":
+            days, xp = int(body.get("days") or 0), int(body.get("xp") or 0)
+            if not 1 <= days <= 3650 or not 0 <= xp <= 100000 or not (role or xp):
+                raise ValueError("Indica los días y un rol o una cantidad de XP")
+            run_async(_execute("""INSERT INTO rumi_streak_rewards (guild_id, days, role_id, xp) VALUES ($1,$2,$3,$4)
+                ON CONFLICT (guild_id, days) DO UPDATE SET role_id=EXCLUDED.role_id, xp=EXCLUDED.xp""", guild_id, days, role, xp))
+        elif kind == "achievement":
+            name, metric, goal = str(body.get("name") or "").strip()[:24], body.get("metric"), int(body.get("goal") or 0)
+            if not name or metric not in RUMI_METRICS or not 1 <= goal <= 100000000:
+                raise ValueError("Completa el nombre, el tipo y una meta válida")
+            count = run_async(_fetchrow("SELECT COUNT(*) AS n FROM rumi_achievements WHERE guild_id=$1", guild_id))
+            if count["n"] >= 25:
+                raise ValueError("Máximo 25 logros por servidor")
+            run_async(_execute("INSERT INTO rumi_achievements (guild_id, name, metric, goal, role_id) VALUES ($1,$2,$3,$4,$5)",
+                               guild_id, name, metric, goal, role))
+        elif kind == "weekly":
+            channel = _rumi_opt_int(body.get("channel_id"), "ranking semanal", {0, 5}, run_async(_rumi_guild_channels(guild_id)))
+            enabled = bool(body.get("enabled"))
+            if enabled and not channel:
+                raise ValueError("Elige un canal para el ranking semanal")
+            run_async(_execute("""INSERT INTO rumi_weekly_config (guild_id, enabled, channel_id, role_id) VALUES ($1,$2,$3,$4)
+                ON CONFLICT (guild_id) DO UPDATE SET enabled=EXCLUDED.enabled, channel_id=EXCLUDED.channel_id, role_id=EXCLUDED.role_id""",
+                               guild_id, enabled, channel, role))
+        else:
+            raise ValueError("Tipo no válido")
+    except (TypeError, ValueError) as error:
+        return jsonify({"error": str(error)}), 400
+    except RuntimeError as error:
+        return jsonify({"error": str(error)}), 502
+    return jsonify({"ok": True})
+
+
+@app.delete("/api/rumi/<int:guild_id>/extras/<kind>/<int:key>")
+@require_auth
+def delete_rumi_extra(guild_id, kind, key):
+    query = {"streak": "DELETE FROM rumi_streak_rewards WHERE guild_id=$1 AND days=$2",
+             "achievement": "DELETE FROM rumi_achievements WHERE guild_id=$1 AND id=$2"}.get(kind)
+    if not query:
+        return jsonify({"error": "Tipo no válido"}), 400
+    run_async(_execute(query, guild_id, key))
+    return jsonify({"ok": True})
+
+
 @app.get("/api/rumi/<int:guild_id>/excluded")
 @require_auth
 def get_rumi_excluded(guild_id):

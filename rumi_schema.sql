@@ -116,3 +116,10 @@ CREATE TABLE IF NOT EXISTS shared_bot_events (
     processed_by TEXT[] NOT NULL DEFAULT ARRAY[]::TEXT[]
 );
 CREATE INDEX IF NOT EXISTS idx_shared_bot_events_pending ON shared_bot_events (guild_id, created_at);
+
+CREATE TABLE IF NOT EXISTS rumi_streak_rewards (guild_id BIGINT, days INTEGER CHECK (days >= 1), role_id BIGINT, xp INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (guild_id, days));
+CREATE TABLE IF NOT EXISTS rumi_streak_claims (guild_id BIGINT, user_id BIGINT, days INTEGER, PRIMARY KEY (guild_id, user_id, days));
+CREATE TABLE IF NOT EXISTS rumi_weekly_config (guild_id BIGINT PRIMARY KEY, enabled BOOLEAN NOT NULL DEFAULT FALSE, channel_id BIGINT, role_id BIGINT, last_week DATE, winner_id BIGINT);
+CREATE TABLE IF NOT EXISTS rumi_weekly_xp (guild_id BIGINT, user_id BIGINT, week DATE, xp BIGINT NOT NULL DEFAULT 0, PRIMARY KEY (guild_id, week, user_id));
+CREATE TABLE IF NOT EXISTS rumi_achievements (id BIGSERIAL PRIMARY KEY, guild_id BIGINT NOT NULL, name TEXT NOT NULL, metric TEXT NOT NULL, goal BIGINT NOT NULL CHECK (goal >= 1), role_id BIGINT);
+CREATE TABLE IF NOT EXISTS rumi_user_achievements (guild_id BIGINT, user_id BIGINT, achievement_id BIGINT REFERENCES rumi_achievements(id) ON DELETE CASCADE, PRIMARY KEY (guild_id, user_id, achievement_id));
