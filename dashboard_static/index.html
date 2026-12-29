@@ -378,6 +378,22 @@ body{background:radial-gradient(circle at 78% 0%,rgba(22,230,245,.07),transparen
       <div class="actions-bar"><button class="btn btn-primary" type="button" onclick="saveRumiConfig()">Guardar configuración de XP</button></div></div>
       <div class="card"><div class="card-title">🏅 Recompensas por nivel</div><div class="form-row"><div class="form-group"><label>Nivel</label><input id="rm-reward-level" type="number" min="1" max="500"></div><div class="form-group"><label>Rol</label><select id="rm-reward-role"></select></div><div class="form-group" style="align-self:flex-end"><label style="display:flex;gap:6px;align-items:center"><input type="checkbox" id="rm-reward-announce" checked> Anunciar</label></div><div class="form-group" style="align-self:flex-end"><button class="btn btn-primary" type="button" onclick="saveRumiReward()">Añadir</button></div></div><div id="rm-rewards"></div></div>
       <div class="card"><div class="card-title">📣 Anuncios de nivel</div><div class="form-group"><label>Canal de anuncios</label><select id="rm-levelup-channel"></select><div class="hint">Si eliges un canal, todos los anuncios de subida de nivel irán allí. Si lo dejas vacío, se publicarán donde se ganó la XP.</div></div><div class="actions-bar"><button class="btn btn-primary" type="button" onclick="saveRumiConfig()">Guardar canal de anuncios</button></div></div>
+            <div class="card"><div class="card-title">🔥 Recompensas por racha</div><div class="form-row">
+        <div class="form-group"><label>Días seguidos</label><input id="rx-days" type="number" min="1"></div>
+        <div class="form-group"><label>XP extra</label><input id="rx-xp" type="number" min="0" value="0"></div>
+        <div class="form-group"><label>Rol (opcional)</label><select id="rx-streak-role"></select></div></div>
+        <div class="actions-bar"><button class="btn btn-primary" type="button" onclick="saveRumiExtra('streak')">Guardar recompensa</button></div><div id="rx-streaks"></div></div>
+      <div class="card"><div class="card-title">🏆 Ranking semanal</div><div class="form-row">
+        <div class="form-group"><label>Canal</label><select id="rx-channel"></select></div>
+        <div class="form-group"><label>Rol para el ganador (opcional)</label><select id="rx-weekly-role"></select></div></div>
+        <div class="form-row"><label><input id="rx-enabled" type="checkbox"> Publicar cada lunes el top de la semana anterior</label></div>
+        <div class="actions-bar"><button class="btn btn-primary" type="button" onclick="saveRumiExtra('weekly')">Guardar ranking semanal</button></div></div>
+      <div class="card"><div class="card-title">🏅 Logros</div><div class="form-row">
+        <div class="form-group"><label>Nombre</label><input id="rx-name" maxlength="24" placeholder="Noctámbulo"></div>
+        <div class="form-group"><label>Se consigue por</label><select id="rx-metric"><option value="level">Nivel</option><option value="xp">XP total</option><option value="streak">Días de racha</option><option value="voice_hours">Horas en voz</option><option value="reactions">Reacciones</option></select></div>
+        <div class="form-group"><label>Meta</label><input id="rx-goal" type="number" min="1"></div>
+        <div class="form-group"><label>Rol (opcional)</label><select id="rx-ach-role"></select></div></div>
+        <div class="actions-bar"><button class="btn btn-primary" type="button" onclick="saveRumiExtra('achievement')">Crear logro</button></div><div id="rx-achievements"></div></div>
       <div class="card"><div class="card-title">🚫 Canales sin XP</div><select id="rm-excluded" multiple size="8" style="min-height:170px"></select><div class="hint">Los canales marcados no dan XP ni por mensajes ni por voz.</div><div class="actions-bar"><button class="btn btn-primary" type="button" onclick="saveRumiExcluded()">Guardar</button></div></div>
     </div>
 
@@ -1921,8 +1937,33 @@ async function loadRumi(){
     document.getElementById('rm-memory').innerHTML=memory.length?memory.map(m=>`<div class="feed-item" style="display:flex;justify-content:space-between;gap:12px;align-items:center"><div>${esc(m.content)}<br><small>${ago(m.updated_at)}</small></div><button class="btn btn-danger btn-sm" type="button" onclick="deleteRumiMemory(${m.id})">Eliminar</button></div>`).join(''):'<div class="empty">Sin memoria pública.</div>';
     document.getElementById('rm-modules').innerHTML=(modules.modules||[]).map(m=>`<div class="toggle-row"><div class="toggle-info"><strong>${esc(m.name)}</strong><span>${m.enabled?'Activo':'Desactivado'}</span></div><label class="toggle"><input type="checkbox" data-rumi-module="${esc(m.key)}" ${m.enabled?'checked':''}><span class="toggle-track"></span><span class="toggle-thumb"></span></label></div>`).join('');
     RUMI_READY=true;
+    loadRumiExtras();
     hydrateUsers();
   }catch(e){ if(seq===RUMI_LOAD_SEQ){ RUMI_READY=false; console.error('loadRumi:',e); toast(e.message||'No se pudo cargar Rumi','error'); } }
+}
+async function loadRumiExtras(){
+  try{
+    const d=await apiFetch('/api/rumi/'+GUILD+'/extras'), w=d.weekly||{}, roles=window.RUMI_ROLES||{};
+    const opts='<option value="">— Sin rol —</option>'+Object.entries(roles).map(([id,n])=>`<option value="${esc(id)}">${esc(n)}</option>`).join('');
+    ['rx-streak-role','rx-weekly-role','rx-ach-role'].forEach(id=>document.getElementById(id).innerHTML=opts);
+    document.getElementById('rx-channel').innerHTML=rumiChannelOptions(RUMI_TEXT,w.channel_id,'— Selecciona un canal —','#');
+    setVal('rx-weekly-role',w.role_id||''); setCheck('rx-enabled',w.enabled===true);
+    const row=(text,kind,key)=>`<div class="feed-item" style="display:flex;justify-content:space-between;align-items:center;gap:12px"><div>${text}</div><button class="btn" type="button" onclick="deleteRumiExtra('${kind}',${Number(key)})">Quitar</button></div>`;
+    const role=id=>id?' · rol '+esc(roles[id]||id):'';
+    document.getElementById('rx-streaks').innerHTML=d.streaks.map(r=>row(`<b>${r.days}</b> días → ${r.xp} XP${role(r.role_id)}`,'streak',r.days)).join('')||'Sin recompensas todavía.';
+    const names={level:'Nivel',xp:'XP total',streak:'Días de racha',voice_hours:'Horas en voz',reactions:'Reacciones'};
+    document.getElementById('rx-achievements').innerHTML=d.achievements.map(a=>row(`<b>${esc(a.name)}</b> · ${names[a.metric]||esc(a.metric)}: ${a.goal}${role(a.role_id)}`,'achievement',a.id)).join('')||'Sin logros todavía.';
+  }catch(e){ toast(e.message,'error'); }
+}
+function saveRumiExtra(type){
+  const body={type};
+  if(type==='streak') Object.assign(body,{days:getVal('rx-days'),xp:getVal('rx-xp'),role_id:getVal('rx-streak-role')});
+  if(type==='weekly') Object.assign(body,{enabled:getCheck('rx-enabled'),channel_id:getVal('rx-channel'),role_id:getVal('rx-weekly-role')});
+  if(type==='achievement') Object.assign(body,{name:getVal('rx-name'),metric:getVal('rx-metric'),goal:getVal('rx-goal'),role_id:getVal('rx-ach-role')});
+  apiFetch('/api/rumi/'+GUILD+'/extras',{method:'POST',body:JSON.stringify(body)}).then(()=>{toast('Guardado'); loadRumiExtras();}).catch(e=>toast(e.message,'error'));
+}
+function deleteRumiExtra(kind,key){
+  apiFetch('/api/rumi/'+GUILD+'/extras/'+kind+'/'+key,{method:'DELETE'}).then(()=>{toast('Eliminado'); loadRumiExtras();}).catch(e=>toast(e.message,'error'));
 }
 function rumiConfigPayload(){
   return {
