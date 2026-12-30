@@ -219,12 +219,22 @@ def _oauth_enabled():
 
 
 async def _oauth_request(method, url, *, headers=None, data=None):
+    request_headers = {"Accept": "application/json"}
+    if headers:
+        request_headers.update(headers)
     async with aiohttp.ClientSession() as client:
-        async with client.request(method, url, headers=headers, data=data) as response:
-            payload = await response.json(content_type=None)
+        async with client.request(method, url, headers=request_headers, data=data) as response:
+            body = await response.text()
             if response.status >= 300:
-                raise RuntimeError(f"Discord OAuth devolvió {response.status}")
-            return payload
+                detail = body[:500].replace("\n", " ").strip() or "respuesta vacía"
+                raise RuntimeError(f"Discord OAuth devolvió {response.status}: {detail}")
+            try:
+                return json.loads(body)
+            except (TypeError, json.JSONDecodeError) as error:
+                detail = body[:300].replace("\n", " ").strip() or "respuesta vacía"
+                raise RuntimeError(
+                    f"Discord OAuth devolvió una respuesta no JSON: {detail}"
+                ) from error
 
 
 @app.get("/auth/discord")
