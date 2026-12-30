@@ -216,7 +216,7 @@ body{background:radial-gradient(circle at 78% 0%,rgba(22,230,245,.07),transparen
     <div class="bot-switcher-label">Configurar bot</div>
     <div class="bot-switcher-buttons">
       <button class="bot-switch-btn active" id="bot-switch-abo" type="button" onclick="switchBot('abo',this)">🤖 Abo</button>
-      <button class="bot-switch-btn" id="bot-switch-rumi" type="button" onclick="switchBot('rumi',this)">👧 Rumi</button>
+      <button class="bot-switch-btn" id="bot-switch-yuri" type="button" onclick="switchBot('yuri',this)">👧 Yuri</button>
     </div>
   </div>
   <nav>
@@ -232,12 +232,11 @@ body{background:radial-gradient(circle at 78% 0%,rgba(22,230,245,.07),transparen
     <button class="nav-item" onclick="show('questions',this)"><span>❓</span> Preguntas</button>
     <button class="nav-item" onclick="show('moty',this)"><span>🏆</span> MOTY</button>
     <button class="nav-item" onclick="show('ia',this)"><span>🤖</span> IA</button>
-    <div class="nav-label rumi-nav">Rumi</div>
-    <button class="nav-item rumi-nav" id="nav-rumi-overview" onclick="show('rumi-overview',this)"><span>📊</span> Resumen</button>
-    <button class="nav-item rumi-nav" id="nav-rumi-rooms" onclick="show('rumi-rooms',this)"><span>🎙️</span> Salas temporales</button>
-    <button class="nav-item rumi-nav" id="nav-rumi-levels" onclick="show('rumi-levels',this)"><span>🏅</span> Niveles y XP</button>
-    <button class="nav-item rumi-nav" id="nav-rumi-social" onclick="show('rumi-social',this)"><span>💬</span> Bienvenida y dinámica</button>
-    <button class="nav-item rumi-nav" id="nav-rumi-memory" onclick="show('rumi-memory',this)"><span>🧠</span> Memoria compartida</button>
+    <div class="nav-label yuri-nav">Yuri</div>
+    <button class="nav-item yuri-nav" id="nav-yuri-overview" onclick="show('yuri-overview',this)"><span>📊</span> Resumen</button>
+    <button class="nav-item yuri-nav" id="nav-yuri-rooms" onclick="show('yuri-rooms',this)"><span>🎙️</span> Salas temporales</button>
+    <button class="nav-item yuri-nav" id="nav-yuri-levels" onclick="show('yuri-levels',this)"><span>🏅</span> Niveles y XP</button>
+    <button class="nav-item yuri-nav" id="nav-yuri-social" onclick="show('yuri-social',this)"><span>💬</span> Bienvenida y despedida</button>
     <div class="nav-label">Sistema</div>
     <button class="nav-item" onclick="show('permisos',this)"><span>🔐</span> Permisos</button>
     <button class="nav-item" onclick="show('prefix',this)"><span>✨</span> Personalizar</button>
@@ -328,41 +327,41 @@ body{background:radial-gradient(circle at 78% 0%,rgba(22,230,245,.07),transparen
       </div>
     </div>
 
-    <!-- ═══ RUMI: RESUMEN ═══ -->
-    <div class="panel" id="panel-rumi-overview">
-      <div class="section-heading">Rumi · Resumen</div>
-      <div class="section-sub">Actividad general de Rumi: niveles, XP, rachas y estado de la configuración.</div>
+    <!-- ═══ YURI: RESUMEN ═══ -->
+    <div class="panel" id="panel-yuri-overview">
+      <div class="section-heading">Yuri · Resumen</div>
+      <div class="section-sub">Actividad general de Yuri: niveles, XP, rachas y estado de la configuración.</div>
       <div class="card"><div class="card-title">📊 Actividad</div><div class="hint" id="rm-totals">Cargando…</div><div id="rm-ranking" style="margin-top:12px"></div></div>
       <div class="card">
-        <div class="card-title">⚙️ Módulos de Rumi</div>
+        <div class="card-title">⚙️ Módulos de Yuri</div>
         <div class="hint" style="margin-bottom:14px">Desactivar un módulo detiene sus eventos y comandos en este servidor. Los datos existentes no se eliminan.</div>
         <div id="rm-modules"></div>
-        <div class="actions-bar"><button class="btn btn-primary" type="button" onclick="saveRumiModules()">Guardar módulos</button></div>
+        <div class="actions-bar"><button class="btn btn-primary" type="button" onclick="saveYuriModules()">Guardar módulos</button></div>
       </div>
     </div>
 
-    <!-- ═══ RUMI: SALAS ═══ -->
-    <div class="panel" id="panel-rumi-rooms">
-      <div class="section-heading">Rumi · Salas temporales</div>
+    <!-- ═══ YURI: SALAS ═══ -->
+    <div class="panel" id="panel-yuri-rooms">
+      <div class="section-heading">Yuri · Salas temporales</div>
       <div class="section-sub">Configura el canal creador, las salas y el panel de control.</div>
       <div class="card">
         <div class="card-title">🎙️ Salas temporales</div>
-        <div class="form-row"><div class="form-group"><label>Canal creador (voz)</label><select id="rm-creator"></select><div class="hint">Al entrar aquí, Rumi crea la sala.</div></div><div class="form-group"><label>Categoría de las salas</label><select id="rm-category"></select></div></div>
+        <div class="form-row"><div class="form-group"><label>Canal creador (voz)</label><select id="rm-creator"></select><div class="hint">Al entrar aquí, Yuri crea la sala.</div></div><div class="form-group"><label>Categoría de las salas</label><select id="rm-category"></select></div></div>
         <div class="form-row"><div class="form-group"><label>Nombre por defecto</label><input id="rm-name" maxlength="100" placeholder="Sala de {owner}"><div class="hint">{owner} se reemplaza por el nombre del usuario.</div></div><div class="form-group"><label>Límite por defecto (0 = sin límite)</label><input id="rm-limit" type="number" min="0" max="99" value="0"></div><div class="form-group"><label>Privacidad por defecto</label><select id="rm-privacy"><option value="public">Pública</option><option value="private">Privada</option><option value="allowlist">Solo permitidos</option></select></div></div>
         <div class="hint" style="margin-top:14px">El panel no se publica automáticamente. Publícalo una sola vez en el canal predeterminado usando <code>/vcpanel</code> dentro de Discord.</div>
-        <div class="actions-bar"><button class="btn btn-primary" type="button" onclick="saveRumiConfig()">Guardar configuración de salas</button></div>
+        <div class="actions-bar"><button class="btn btn-primary" type="button" onclick="saveYuriConfig()">Guardar configuración de salas</button></div>
       </div>
     </div>
 
-    <!-- ═══ RUMI: SOCIAL ═══ -->
-    <div class="panel" id="panel-rumi-social">
-      <div class="section-heading">Rumi · Bienvenida y dinámica</div><div class="section-sub">Configura los mensajes sociales y la interacción entre los bots hermanos.</div>
-      <div class="card"><div class="card-title">💬 Bienvenida, despedida y dinámica de hermanos</div><div class="form-row"><div class="form-group"><label>Canal de bienvenida</label><select id="rm-welcome"></select></div><div class="form-group"><label>Canal de despedida</label><select id="rm-farewell"></select></div></div><div class="form-group" style="margin-top:12px"><label>Canales donde Abo y Rumi pueden bromear</label><select id="rm-sibling" multiple size="6"></select><div class="hint">Rumi comenta ocasionalmente y reacciona a eventos importantes de Abo.</div></div><label style="display:flex;gap:8px;align-items:center;margin-top:10px"><input type="checkbox" id="rm-sibling-enabled" checked> Activar dinámica entre Abo y Rumi</label><div class="actions-bar"><button class="btn btn-primary" type="button" onclick="saveRumiConfig()">Guardar</button></div></div>
+    <!-- ═══ YURI: SOCIAL ═══ -->
+    <div class="panel" id="panel-yuri-social">
+      <div class="section-heading">Yuri · Bienvenida y despedida</div><div class="section-sub">Configura los canales de los mensajes sociales de Yuri.</div>
+      <div class="card"><div class="card-title">💬 Mensajes del servidor</div><div class="form-row"><div class="form-group"><label>Canal de bienvenida</label><select id="rm-welcome"></select></div><div class="form-group"><label>Canal de despedida</label><select id="rm-farewell"></select></div></div><div class="actions-bar"><button class="btn btn-primary" type="button" onclick="saveYuriConfig()">Guardar</button></div></div>
     </div>
 
-    <!-- ═══ RUMI: NIVELES ═══ -->
-    <div class="panel" id="panel-rumi-levels">
-      <div class="section-heading">Rumi · Niveles y XP</div><div class="section-sub">Configura XP al estilo Arcane por servidor, recompensas y exclusiones.</div>
+    <!-- ═══ YURI: NIVELES ═══ -->
+    <div class="panel" id="panel-yuri-levels">
+      <div class="section-heading">Yuri · Niveles y XP</div><div class="section-sub">Configura XP al estilo Arcane por servidor, recompensas y exclusiones.</div>
       <div class="card"><div class="card-title">⚙️ Configuración de experiencia</div><div class="form-row">
         <div class="form-group"><label>XP mínima por mensaje</label><input id="rm-message-xp-min" type="number" min="0" max="10000"></div>
         <div class="form-group"><label>XP máxima por mensaje</label><input id="rm-message-xp-max" type="number" min="0" max="10000"></div>
@@ -375,32 +374,26 @@ body{background:radial-gradient(circle at 78% 0%,rgba(22,230,245,.07),transparen
         <div class="form-group"><label>Longitud mínima del mensaje</label><input id="rm-min-message-length" type="number" min="0" max="1000"></div>
         <div class="form-group"><label>Mensaje de subida de nivel</label><input id="rm-levelup-message" maxlength="500" placeholder="✨ {user} subió al nivel **{level}**."><div class="hint">Variables: {user}, {level}, {server}.</div></div>
       </div><div class="form-row"><label><input id="rm-messages-enabled" type="checkbox"> XP por mensajes</label><label><input id="rm-voice-enabled" type="checkbox"> XP por voz</label><label><input id="rm-no-solo-voice" type="checkbox"> No dar XP estando solo en voz</label><label><input id="rm-ignore-deafened" type="checkbox"> Ignorar silenciados/ensordecidos</label><label><input id="rm-mention-user" type="checkbox"> Mencionar al subir de nivel</label><label><input id="rm-stack-rewards" type="checkbox"> Acumular roles de recompensa</label></div>
-      <div class="actions-bar"><button class="btn btn-primary" type="button" onclick="saveRumiConfig()">Guardar configuración de XP</button></div></div>
-      <div class="card"><div class="card-title">🏅 Recompensas por nivel</div><div class="form-row"><div class="form-group"><label>Nivel</label><input id="rm-reward-level" type="number" min="1" max="500"></div><div class="form-group"><label>Rol</label><select id="rm-reward-role"></select></div><div class="form-group" style="align-self:flex-end"><label style="display:flex;gap:6px;align-items:center"><input type="checkbox" id="rm-reward-announce" checked> Anunciar</label></div><div class="form-group" style="align-self:flex-end"><button class="btn btn-primary" type="button" onclick="saveRumiReward()">Añadir</button></div></div><div id="rm-rewards"></div></div>
-      <div class="card"><div class="card-title">📣 Anuncios de nivel</div><div class="form-group"><label>Canal de anuncios</label><select id="rm-levelup-channel"></select><div class="hint">Si eliges un canal, todos los anuncios de subida de nivel irán allí. Si lo dejas vacío, se publicarán donde se ganó la XP.</div></div><div class="actions-bar"><button class="btn btn-primary" type="button" onclick="saveRumiConfig()">Guardar canal de anuncios</button></div></div>
+      <div class="actions-bar"><button class="btn btn-primary" type="button" onclick="saveYuriConfig()">Guardar configuración de XP</button></div></div>
+      <div class="card"><div class="card-title">🏅 Recompensas por nivel</div><div class="form-row"><div class="form-group"><label>Nivel</label><input id="rm-reward-level" type="number" min="1" max="500"></div><div class="form-group"><label>Rol</label><select id="rm-reward-role"></select></div><div class="form-group" style="align-self:flex-end"><label style="display:flex;gap:6px;align-items:center"><input type="checkbox" id="rm-reward-announce" checked> Anunciar</label></div><div class="form-group" style="align-self:flex-end"><button class="btn btn-primary" type="button" onclick="saveYuriReward()">Añadir</button></div></div><div id="rm-rewards"></div></div>
+      <div class="card"><div class="card-title">📣 Anuncios de nivel</div><div class="form-group"><label>Canal de anuncios</label><select id="rm-levelup-channel"></select><div class="hint">Si eliges un canal, todos los anuncios de subida de nivel irán allí. Si lo dejas vacío, se publicarán donde se ganó la XP.</div></div><div class="actions-bar"><button class="btn btn-primary" type="button" onclick="saveYuriConfig()">Guardar canal de anuncios</button></div></div>
             <div class="card"><div class="card-title">🔥 Recompensas por racha</div><div class="form-row">
         <div class="form-group"><label>Días seguidos</label><input id="rx-days" type="number" min="1"></div>
         <div class="form-group"><label>XP extra</label><input id="rx-xp" type="number" min="0" value="0"></div>
         <div class="form-group"><label>Rol (opcional)</label><select id="rx-streak-role"></select></div></div>
-        <div class="actions-bar"><button class="btn btn-primary" type="button" onclick="saveRumiExtra('streak')">Guardar recompensa</button></div><div id="rx-streaks"></div></div>
+        <div class="actions-bar"><button class="btn btn-primary" type="button" onclick="saveYuriExtra('streak')">Guardar recompensa</button></div><div id="rx-streaks"></div></div>
       <div class="card"><div class="card-title">🏆 Ranking semanal</div><div class="form-row">
         <div class="form-group"><label>Canal</label><select id="rx-channel"></select></div>
         <div class="form-group"><label>Rol para el ganador (opcional)</label><select id="rx-weekly-role"></select></div></div>
         <div class="form-row"><label><input id="rx-enabled" type="checkbox"> Publicar cada lunes el top de la semana anterior</label></div>
-        <div class="actions-bar"><button class="btn btn-primary" type="button" onclick="saveRumiExtra('weekly')">Guardar ranking semanal</button></div></div>
+        <div class="actions-bar"><button class="btn btn-primary" type="button" onclick="saveYuriExtra('weekly')">Guardar ranking semanal</button></div></div>
       <div class="card"><div class="card-title">🏅 Logros</div><div class="form-row">
         <div class="form-group"><label>Nombre</label><input id="rx-name" maxlength="24" placeholder="Noctámbulo"></div>
         <div class="form-group"><label>Se consigue por</label><select id="rx-metric"><option value="level">Nivel</option><option value="xp">XP total</option><option value="streak">Días de racha</option><option value="voice_hours">Horas en voz</option><option value="reactions">Reacciones</option></select></div>
         <div class="form-group"><label>Meta</label><input id="rx-goal" type="number" min="1"></div>
         <div class="form-group"><label>Rol (opcional)</label><select id="rx-ach-role"></select></div></div>
-        <div class="actions-bar"><button class="btn btn-primary" type="button" onclick="saveRumiExtra('achievement')">Crear logro</button></div><div id="rx-achievements"></div></div>
-      <div class="card"><div class="card-title">🚫 Canales sin XP</div><select id="rm-excluded" multiple size="8" style="min-height:170px"></select><div class="hint">Los canales marcados no dan XP ni por mensajes ni por voz.</div><div class="actions-bar"><button class="btn btn-primary" type="button" onclick="saveRumiExcluded()">Guardar</button></div></div>
-    </div>
-
-    <!-- ═══ RUMI: MEMORIA ═══ -->
-    <div class="panel" id="panel-rumi-memory">
-      <div class="section-heading">Rumi · Memoria compartida</div><div class="section-sub">Datos públicos breves que pueden consultar Abo y Rumi.</div>
-      <div class="card"><div class="card-title">🧠 Memoria pública compartida</div><div class="hint">Abo y Rumi usan estos datos. Rumi también guarda sola hechos públicos resumidos.</div><div class="form-group" style="margin-top:12px"><input id="rm-memory-input" maxlength="300" placeholder="El MOTY se celebra en diciembre"><button class="btn btn-ghost btn-sm" type="button" onclick="addRumiMemory()" style="margin-top:8px">Guardar dato</button></div><div id="rm-memory"></div></div>
+        <div class="actions-bar"><button class="btn btn-primary" type="button" onclick="saveYuriExtra('achievement')">Crear logro</button></div><div id="rx-achievements"></div></div>
+      <div class="card"><div class="card-title">🚫 Canales sin XP</div><select id="rm-excluded" multiple size="8" style="min-height:170px"></select><div class="hint">Los canales marcados no dan XP ni por mensajes ni por voz.</div><div class="actions-bar"><button class="btn btn-primary" type="button" onclick="saveYuriExcluded()">Guardar</button></div></div>
     </div>
 
     <!-- ═══ TICKETS ═══ -->
@@ -873,7 +866,7 @@ body{background:radial-gradient(circle at 78% 0%,rgba(22,230,245,.07),transparen
 <script>
 // ── State ────────────────────────────────────────────────────────────────────
 let API = '', GUILD = '';
-const TITLES = {overview:'Resumen',statistics:'Estadísticas',previews:'Previsualizaciones',tickets:'Tickets',autoroles:'Autoroles',moderation:'Moderación',warns:'Warns',questions:'Preguntas',moty:'MOTY',ia:'IA',rumi:'Rumi','rumi-overview':'Rumi · Resumen','rumi-rooms':'Rumi · Salas temporales','rumi-levels':'Rumi · Niveles y XP','rumi-social':'Rumi · Bienvenida y dinámica','rumi-memory':'Rumi · Memoria compartida',permisos:'Permisos',prefix:'Personalizar'};
+const TITLES = {overview:'Resumen',statistics:'Estadísticas',previews:'Previsualizaciones',tickets:'Tickets',autoroles:'Autoroles',moderation:'Moderación',warns:'Warns',questions:'Preguntas',moty:'MOTY',ia:'IA',yuri:'Yuri','yuri-overview':'Yuri · Resumen','yuri-rooms':'Yuri · Salas temporales','yuri-levels':'Yuri · Niveles y XP','yuri-social':'Yuri · Bienvenida y despedida',permisos:'Permisos',prefix:'Personalizar'};
 let warnOffset = 0, warnTotal = 0;
 const WARN_LIMIT = 20;
 let ticketRows = [];
@@ -920,25 +913,25 @@ function show(panel, btn){
   if(panel==='warns')      loadWarns();
   if(panel==='questions')  loadQuestionSettings();
   if(panel==='moty')       loadMoty();
-  if(panel.startsWith('rumi-')) loadRumi();
+  if(panel.startsWith('yuri-')) loadYuri();
 }
 
 function switchBot(bot, btn){
-  const isRumi = bot === 'rumi';
+  const isYuri = bot === 'yuri';
   document.querySelectorAll('.sidebar nav .nav-item').forEach(item=>{
-    item.style.display = isRumi
-      ? (item.classList.contains('rumi-nav') ? 'flex' : 'none')
-      : (item.classList.contains('rumi-nav') ? 'none' : 'flex');
+    item.style.display = isYuri
+      ? (item.classList.contains('yuri-nav') ? 'flex' : 'none')
+      : (item.classList.contains('yuri-nav') ? 'none' : 'flex');
   });
   document.querySelectorAll('.sidebar nav .nav-label').forEach(item=>{
-    item.style.display = isRumi === item.classList.contains('rumi-nav') ? 'block' : 'none';
+    item.style.display = isYuri === item.classList.contains('yuri-nav') ? 'block' : 'none';
   });
   document.querySelectorAll('.bot-switch-btn').forEach(item=>item.classList.remove('active'));
-  (btn || document.getElementById(isRumi ? 'bot-switch-rumi' : 'bot-switch-abo'))?.classList.add('active');
-  const target = isRumi
-    ? document.getElementById('nav-rumi-overview')
+  (btn || document.getElementById(isYuri ? 'bot-switch-yuri' : 'bot-switch-abo'))?.classList.add('active');
+  const target = isYuri
+    ? document.getElementById('nav-yuri-overview')
     : document.querySelector('.sidebar nav .nav-item[onclick*="overview"]');
-  show(isRumi ? 'rumi-overview' : 'overview', target);
+  show(isYuri ? 'yuri-overview' : 'overview', target);
 }
 
 // ── Init ─────────────────────────────────────────────────────────────────────
@@ -1898,106 +1891,99 @@ function drawChart(t,w){
   return `<svg class="chart" viewBox="0 0 ${W} ${H}" width="100%" style="display:block">${g}</svg>`;
 }
 
-// ── Rumi ──────────────────────────────────────────────────────────────────────
-let RUMI_VOICE=[], RUMI_TEXT=[], RUMI_READY=false, RUMI_LOAD_SEQ=0;
-function rumiChannelOptions(list, selected, empty, prefix='#'){ return `<option value="">${empty||'— Ninguno —'}</option>`+list.map(c=>`<option value="${esc(c.id)}" ${String(selected||'')===String(c.id)?'selected':''}>${c.category?esc(c.category)+' · ':''}${prefix}${esc(c.name)}</option>`).join(''); }
-async function loadRumi(){
-  const seq=++RUMI_LOAD_SEQ; RUMI_READY=false;
+// ── Yuri ──────────────────────────────────────────────────────────────────────
+let YURI_VOICE=[], YURI_TEXT=[], YURI_READY=false, YURI_LOAD_SEQ=0;
+function yuriChannelOptions(list, selected, empty, prefix='#'){ return `<option value="">${empty||'— Ninguno —'}</option>`+list.map(c=>`<option value="${esc(c.id)}" ${String(selected||'')===String(c.id)?'selected':''}>${c.category?esc(c.category)+' · ':''}${prefix}${esc(c.name)}</option>`).join(''); }
+async function loadYuri(){
+  const seq=++YURI_LOAD_SEQ; YURI_READY=false;
   try{
-    const results=await Promise.allSettled([apiFetch('/api/channels/'+GUILD), apiFetch('/api/rumi/'+GUILD), apiFetch('/api/rumi/'+GUILD+'/rewards'), apiFetch('/api/rumi/'+GUILD+'/excluded'), apiFetch('/api/rumi/'+GUILD+'/memory'), apiFetch('/api/roles/'+GUILD), apiFetch('/api/rumi/'+GUILD+'/modules')]);
-    if(seq!==RUMI_LOAD_SEQ) return;
+    const results=await Promise.allSettled([apiFetch('/api/channels/'+GUILD), apiFetch('/api/yuri/'+GUILD), apiFetch('/api/yuri/'+GUILD+'/rewards'), apiFetch('/api/yuri/'+GUILD+'/excluded'), apiFetch('/api/roles/'+GUILD), apiFetch('/api/yuri/'+GUILD+'/modules')]);
+    if(seq!==YURI_LOAD_SEQ) return;
     const required=(index,label)=>{ const result=results[index]; if(result.status!=='fulfilled') throw new Error(label+': '+(result.reason?.message||'error de API')); return result.value; };
     const optional=(index,fallback)=>results[index].status==='fulfilled'?results[index].value:fallback;
     const ch=required(0,'No se pudieron cargar los canales');
-    const data=required(1,'No se pudo cargar la configuración de Rumi');
-    const rewards=optional(2,[]), excluded=optional(3,{excluded_channel_ids:[]}), memory=optional(4,[]), roles=optional(5,{roles:[]}), modules=optional(6,{modules:[]});
-    RUMI_VOICE=ch.voice_channels||[]; const text=ch.channels||[], cats=ch.categories||[], c=data.config||{}, lc=data.level_config||{}; RUMI_TEXT=text;
-    document.getElementById('rm-creator').innerHTML=rumiChannelOptions(RUMI_VOICE,c.creator_channel_id,'— Selecciona un canal de voz —','🔊 ');
+    const data=required(1,'No se pudo cargar la configuración de Yuri');
+    const rewards=optional(2,[]), excluded=optional(3,{excluded_channel_ids:[]}), roles=optional(4,{roles:[]}), modules=optional(5,{modules:[]});
+    YURI_VOICE=ch.voice_channels||[]; const text=ch.channels||[], cats=ch.categories||[], c=data.config||{}, lc=data.level_config||{}; YURI_TEXT=text;
+    document.getElementById('rm-creator').innerHTML=yuriChannelOptions(YURI_VOICE,c.creator_channel_id,'— Selecciona un canal de voz —','🔊 ');
     document.getElementById('rm-category').innerHTML='<option value="">Misma categoría del canal creador</option>'+cats.map(x=>`<option value="${esc(x.id)}" ${String(c.category_id||'')===String(x.id)?'selected':''}>${esc(x.name)}</option>`).join('');
-    document.getElementById('rm-welcome').innerHTML=rumiChannelOptions(text,c.welcome_channel_id);
-    document.getElementById('rm-farewell').innerHTML=rumiChannelOptions(text,c.farewell_channel_id);
-    document.getElementById('rm-levelup-channel').innerHTML=rumiChannelOptions(RUMI_TEXT,c.levelup_channel_id,'— Canal actual —','#');
-    const sib=new Set(c.sibling_channels||[]);
-    document.getElementById('rm-sibling').innerHTML=text.map(x=>`<option value="${esc(x.id)}" ${sib.has(String(x.id))?'selected':''}>${x.category?esc(x.category)+' · ':''}#${esc(x.name)}</option>`).join('')||'<option disabled>No hay canales de texto</option>';
+    document.getElementById('rm-welcome').innerHTML=yuriChannelOptions(text,c.welcome_channel_id);
+    document.getElementById('rm-farewell').innerHTML=yuriChannelOptions(text,c.farewell_channel_id);
+    document.getElementById('rm-levelup-channel').innerHTML=yuriChannelOptions(YURI_TEXT,c.levelup_channel_id,'— Canal actual —','#');
     const excl=new Set(excluded.excluded_channel_ids||[]);
-    const all=[...cats.map(x=>({...x,name:'📁 '+x.name})),...text,...RUMI_VOICE];
+    const all=[...cats.map(x=>({...x,name:'📁 '+x.name})),...text,...YURI_VOICE];
     document.getElementById('rm-excluded').innerHTML=all.map(x=>`<option value="${esc(x.id)}" ${excl.has(String(x.id))?'selected':''}>${x.category?esc(x.category)+' · ':''}${esc(x.name)}</option>`).join('');
     setVal('rm-name',c.default_name||'Sala de {owner}'); setVal('rm-limit',c.default_limit??0); setVal('rm-privacy',c.default_privacy||'public');
-    setCheck('rm-sibling-enabled',c.sibling_enabled!==false);
     setVal('rm-message-xp-min',lc.message_xp_min??15); setVal('rm-message-xp-max',lc.message_xp_max??25); setVal('rm-message-cooldown',lc.message_cooldown??60);
     setVal('rm-voice-xp-min',lc.voice_xp_min??10); setVal('rm-voice-xp-max',lc.voice_xp_max??20); setVal('rm-voice-interval',lc.voice_interval??60);
     setVal('rm-min-message-length',lc.min_message_length??3); setVal('rm-levelup-message',lc.levelup_message||'✨ {user} subió al nivel **{level}**.');
     setCheck('rm-messages-enabled',lc.messages_enabled!==false); setCheck('rm-voice-enabled',lc.voice_enabled!==false); setCheck('rm-no-solo-voice',lc.no_solo_voice!==false); setCheck('rm-ignore-deafened',lc.ignore_deafened!==false); setCheck('rm-mention-user',lc.mention_user!==false); setCheck('rm-stack-rewards',lc.stack_rewards!==false);
-    window.RUMI_ROLES=Object.fromEntries((roles.roles||[]).map(r=>[String(r.id),r.name]));
+    window.YURI_ROLES=Object.fromEntries((roles.roles||[]).map(r=>[String(r.id),r.name]));
     document.getElementById('rm-reward-role').innerHTML='<option value="">— Selecciona un rol —</option>'+(roles.roles||[]).map(r=>`<option value="${esc(r.id)}">${esc(r.name)}</option>`).join('');
     const t=data.totals||{};
     document.getElementById('rm-totals').textContent=`Miembros con XP: ${t.users||0} · Activos hoy: ${t.active_today||0} · XP por mensajes: ${Number(t.message_xp||0).toLocaleString()} · XP por voz: ${Number(t.voice_xp||0).toLocaleString()}`;
     document.getElementById('rm-ranking').innerHTML=(data.ranking||[]).length?`<table class="tbl" style="width:100%"><thead><tr><th>#</th><th>Usuario</th><th>Nivel</th><th>XP</th><th>Racha</th></tr></thead><tbody>${data.ranking.map((r,i)=>`<tr><td>${i+1}</td><td>${usr(r.user_id)}</td><td>${r.level}</td><td>${Number(r.xp).toLocaleString()}</td><td>🔥 ${r.streak}</td></tr>`).join('')}</tbody></table>`:'<div class="empty">Todavía no hay XP registrada.</div>';
-    document.getElementById('rm-rewards').innerHTML=rewards.length?rewards.map(r=>`<div class="feed-item" style="display:flex;justify-content:space-between;align-items:center"><div>Nivel <b>${r.level}</b> → ${esc((window.RUMI_ROLES||{})[String(r.role_id)]||('Rol '+r.role_id))} ${r.announce?'':'· sin anuncio'}</div><button class="btn btn-danger btn-sm" type="button" onclick="deleteRumiReward(${r.level})">Eliminar</button></div>`).join(''):'<div class="empty">Sin recompensas configuradas.</div>';
-    document.getElementById('rm-memory').innerHTML=memory.length?memory.map(m=>`<div class="feed-item" style="display:flex;justify-content:space-between;gap:12px;align-items:center"><div>${esc(m.content)}<br><small>${ago(m.updated_at)}</small></div><button class="btn btn-danger btn-sm" type="button" onclick="deleteRumiMemory(${m.id})">Eliminar</button></div>`).join(''):'<div class="empty">Sin memoria pública.</div>';
-    document.getElementById('rm-modules').innerHTML=(modules.modules||[]).map(m=>`<div class="toggle-row"><div class="toggle-info"><strong>${esc(m.name)}</strong><span>${m.enabled?'Activo':'Desactivado'}</span></div><label class="toggle"><input type="checkbox" data-rumi-module="${esc(m.key)}" ${m.enabled?'checked':''}><span class="toggle-track"></span><span class="toggle-thumb"></span></label></div>`).join('');
-    RUMI_READY=true;
-    loadRumiExtras();
+    document.getElementById('rm-rewards').innerHTML=rewards.length?rewards.map(r=>`<div class="feed-item" style="display:flex;justify-content:space-between;align-items:center"><div>Nivel <b>${r.level}</b> → ${esc((window.YURI_ROLES||{})[String(r.role_id)]||('Rol '+r.role_id))} ${r.announce?'':'· sin anuncio'}</div><button class="btn btn-danger btn-sm" type="button" onclick="deleteYuriReward(${r.level})">Eliminar</button></div>`).join(''):'<div class="empty">Sin recompensas configuradas.</div>';
+    document.getElementById('rm-modules').innerHTML=(modules.modules||[]).map(m=>`<div class="toggle-row"><div class="toggle-info"><strong>${esc(m.name)}</strong><span>${m.enabled?'Activo':'Desactivado'}</span></div><label class="toggle"><input type="checkbox" data-yuri-module="${esc(m.key)}" ${m.enabled?'checked':''}><span class="toggle-track"></span><span class="toggle-thumb"></span></label></div>`).join('');
+    YURI_READY=true;
+    loadYuriExtras();
     hydrateUsers();
-  }catch(e){ if(seq===RUMI_LOAD_SEQ){ RUMI_READY=false; console.error('loadRumi:',e); toast(e.message||'No se pudo cargar Rumi','error'); } }
+  }catch(e){ if(seq===YURI_LOAD_SEQ){ YURI_READY=false; console.error('loadYuri:',e); toast(e.message||'No se pudo cargar Yuri','error'); } }
 }
-async function loadRumiExtras(){
+async function loadYuriExtras(){
   try{
-    const d=await apiFetch('/api/rumi/'+GUILD+'/extras'), w=d.weekly||{}, roles=window.RUMI_ROLES||{};
+    const d=await apiFetch('/api/yuri/'+GUILD+'/extras'), w=d.weekly||{}, roles=window.YURI_ROLES||{};
     const opts='<option value="">— Sin rol —</option>'+Object.entries(roles).map(([id,n])=>`<option value="${esc(id)}">${esc(n)}</option>`).join('');
     ['rx-streak-role','rx-weekly-role','rx-ach-role'].forEach(id=>document.getElementById(id).innerHTML=opts);
-    document.getElementById('rx-channel').innerHTML=rumiChannelOptions(RUMI_TEXT,w.channel_id,'— Selecciona un canal —','#');
+    document.getElementById('rx-channel').innerHTML=yuriChannelOptions(YURI_TEXT,w.channel_id,'— Selecciona un canal —','#');
     setVal('rx-weekly-role',w.role_id||''); setCheck('rx-enabled',w.enabled===true);
-    const row=(text,kind,key)=>`<div class="feed-item" style="display:flex;justify-content:space-between;align-items:center;gap:12px"><div>${text}</div><button class="btn" type="button" onclick="deleteRumiExtra('${kind}',${Number(key)})">Quitar</button></div>`;
+    const row=(text,kind,key)=>`<div class="feed-item" style="display:flex;justify-content:space-between;align-items:center;gap:12px"><div>${text}</div><button class="btn" type="button" onclick="deleteYuriExtra('${kind}',${Number(key)})">Quitar</button></div>`;
     const role=id=>id?' · rol '+esc(roles[id]||id):'';
     document.getElementById('rx-streaks').innerHTML=d.streaks.map(r=>row(`<b>${r.days}</b> días → ${r.xp} XP${role(r.role_id)}`,'streak',r.days)).join('')||'Sin recompensas todavía.';
     const names={level:'Nivel',xp:'XP total',streak:'Días de racha',voice_hours:'Horas en voz',reactions:'Reacciones'};
     document.getElementById('rx-achievements').innerHTML=d.achievements.map(a=>row(`<b>${esc(a.name)}</b> · ${names[a.metric]||esc(a.metric)}: ${a.goal}${role(a.role_id)}`,'achievement',a.id)).join('')||'Sin logros todavía.';
   }catch(e){ toast(e.message,'error'); }
 }
-function saveRumiExtra(type){
+function saveYuriExtra(type){
   const body={type};
   if(type==='streak') Object.assign(body,{days:getVal('rx-days'),xp:getVal('rx-xp'),role_id:getVal('rx-streak-role')});
   if(type==='weekly') Object.assign(body,{enabled:getCheck('rx-enabled'),channel_id:getVal('rx-channel'),role_id:getVal('rx-weekly-role')});
   if(type==='achievement') Object.assign(body,{name:getVal('rx-name'),metric:getVal('rx-metric'),goal:getVal('rx-goal'),role_id:getVal('rx-ach-role')});
-  apiFetch('/api/rumi/'+GUILD+'/extras',{method:'POST',body:JSON.stringify(body)}).then(()=>{toast('Guardado'); loadRumiExtras();}).catch(e=>toast(e.message,'error'));
+  apiFetch('/api/yuri/'+GUILD+'/extras',{method:'POST',body:JSON.stringify(body)}).then(()=>{toast('Guardado'); loadYuriExtras();}).catch(e=>toast(e.message,'error'));
 }
-function deleteRumiExtra(kind,key){
-  apiFetch('/api/rumi/'+GUILD+'/extras/'+kind+'/'+key,{method:'DELETE'}).then(()=>{toast('Eliminado'); loadRumiExtras();}).catch(e=>toast(e.message,'error'));
+function deleteYuriExtra(kind,key){
+  apiFetch('/api/yuri/'+GUILD+'/extras/'+kind+'/'+key,{method:'DELETE'}).then(()=>{toast('Eliminado'); loadYuriExtras();}).catch(e=>toast(e.message,'error'));
 }
-function rumiConfigPayload(){
+function yuriConfigPayload(){
   return {
     creator_channel_id:getVal('rm-creator'), category_id:getVal('rm-category'), default_name:getVal('rm-name'),
     default_limit:getVal('rm-limit'), default_privacy:getVal('rm-privacy'), panel_enabled:false,
     welcome_channel_id:getVal('rm-welcome'), farewell_channel_id:getVal('rm-farewell'),
-    sibling_channels:[...document.getElementById('rm-sibling').selectedOptions].map(o=>o.value),
-    sibling_enabled:getCheck('rm-sibling-enabled'), levelup_channel_id:getVal('rm-levelup-channel'),
+levelup_channel_id:getVal('rm-levelup-channel'),
     level_config:{messages_enabled:getCheck('rm-messages-enabled'), voice_enabled:getCheck('rm-voice-enabled'), message_xp_min:getVal('rm-message-xp-min'), message_xp_max:getVal('rm-message-xp-max'), message_cooldown:getVal('rm-message-cooldown'), voice_xp_min:getVal('rm-voice-xp-min'), voice_xp_max:getVal('rm-voice-xp-max'), voice_interval:getVal('rm-voice-interval'), min_message_length:getVal('rm-min-message-length'), no_solo_voice:getCheck('rm-no-solo-voice'), ignore_deafened:getCheck('rm-ignore-deafened'), levelup_message:getVal('rm-levelup-message'), mention_user:getCheck('rm-mention-user'), stack_rewards:getCheck('rm-stack-rewards')}
   };
 }
-async function saveRumiModules(){
-  if(!RUMI_READY){ toast('Espera a que Rumi termine de cargar antes de guardar','error'); return; }
+async function saveYuriModules(){
+  if(!YURI_READY){ toast('Espera a que Yuri termine de cargar antes de guardar','error'); return; }
   const modules={};
-  document.querySelectorAll('[data-rumi-module]').forEach(input=>{ modules[input.dataset.rumiModule]=input.checked; });
-  try{ await apiFetch('/api/rumi/'+GUILD+'/modules',{method:'POST',body:JSON.stringify({modules})}); toast('Módulos de Rumi guardados ✅'); }
+  document.querySelectorAll('[data-yuri-module]').forEach(input=>{ modules[input.dataset.yuriModule]=input.checked; });
+  try{ await apiFetch('/api/yuri/'+GUILD+'/modules',{method:'POST',body:JSON.stringify({modules})}); toast('Módulos de Yuri guardados ✅'); }
   catch(e){ toast(e.message||'No se pudieron guardar los módulos','error'); }
 }
-async function saveRumiConfig(){
-  if(!RUMI_READY){ toast('Espera a que Rumi termine de cargar antes de guardar','error'); return; }
+async function saveYuriConfig(){
+  if(!YURI_READY){ toast('Espera a que Yuri termine de cargar antes de guardar','error'); return; }
   try{
-    const payload=rumiConfigPayload();
-    if(!payload.creator_channel_id && !payload.category_id && !payload.welcome_channel_id && !payload.farewell_channel_id && !payload.sibling_channels.length){
+    const payload=yuriConfigPayload();
+    if(!payload.creator_channel_id && !payload.category_id && !payload.welcome_channel_id && !payload.farewell_channel_id){
       if(!confirm('La configuración está vacía. ¿Quieres guardar y desactivar esos canales?')) return;
     }
-    await apiFetch('/api/rumi/'+GUILD,{method:'POST',body:JSON.stringify(payload)});
-    toast('Configuración de Rumi guardada ✅');
+    await apiFetch('/api/yuri/'+GUILD,{method:'POST',body:JSON.stringify(payload)});
+    toast('Configuración de Yuri guardada ✅');
   }catch(e){ toast(e.message||'No se pudo guardar','error'); }
 }
-function saveRumiReward(){ apiFetch('/api/rumi/'+GUILD+'/rewards',{method:'POST',body:JSON.stringify({level:getVal('rm-reward-level'),role_id:getVal('rm-reward-role'),announce:getCheck('rm-reward-announce')})}).then(()=>{toast('Recompensa guardada ✅'); loadRumi();}).catch(e=>toast(e.message||'No se pudo guardar','error')); }
-function deleteRumiReward(level){ if(!confirm('¿Eliminar esta recompensa?'))return; apiFetch('/api/rumi/'+GUILD+'/rewards/'+level,{method:'DELETE'}).then(()=>loadRumi()).catch(e=>toast(e.message,'error')); }
-function saveRumiExcluded(){ const ids=[...document.getElementById('rm-excluded').selectedOptions].map(o=>o.value); apiFetch('/api/rumi/'+GUILD+'/excluded',{method:'POST',body:JSON.stringify({excluded_channel_ids:ids})}).then(()=>toast('Canales sin XP guardados ✅')).catch(e=>toast(e.message,'error')); }
-function addRumiMemory(){ const c=getVal('rm-memory-input').trim(); if(!c){toast('Escribe un dato','error');return;} apiFetch('/api/rumi/'+GUILD+'/memory',{method:'POST',body:JSON.stringify({content:c})}).then(()=>{setVal('rm-memory-input',''); loadRumi();}).catch(e=>toast(e.message,'error')); }
-function deleteRumiMemory(id){ apiFetch('/api/rumi/'+GUILD+'/memory/'+id,{method:'DELETE'}).then(()=>loadRumi()).catch(e=>toast(e.message,'error')); }
+function saveYuriReward(){ apiFetch('/api/yuri/'+GUILD+'/rewards',{method:'POST',body:JSON.stringify({level:getVal('rm-reward-level'),role_id:getVal('rm-reward-role'),announce:getCheck('rm-reward-announce')})}).then(()=>{toast('Recompensa guardada ✅'); loadYuri();}).catch(e=>toast(e.message||'No se pudo guardar','error')); }
+function deleteYuriReward(level){ if(!confirm('¿Eliminar esta recompensa?'))return; apiFetch('/api/yuri/'+GUILD+'/rewards/'+level,{method:'DELETE'}).then(()=>loadYuri()).catch(e=>toast(e.message,'error')); }
+function saveYuriExcluded(){ const ids=[...document.getElementById('rm-excluded').selectedOptions].map(o=>o.value); apiFetch('/api/yuri/'+GUILD+'/excluded',{method:'POST',body:JSON.stringify({excluded_channel_ids:ids})}).then(()=>toast('Canales sin XP guardados ✅')).catch(e=>toast(e.message,'error')); }
 function loadOverviewExtra(){
   apiFetch('/api/overview/'+GUILD).then(d=>{
     setDelta('dl-tickets',d.tickets.last7,d.tickets.prev7); setDelta('dl-warns',d.warns.last7,d.warns.prev7);
