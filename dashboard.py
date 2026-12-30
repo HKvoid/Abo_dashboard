@@ -140,6 +140,11 @@ async def _init_pool_inner():
             ADD COLUMN IF NOT EXISTS welcome_message TEXT NOT NULL DEFAULT 'Llegaste a **{server}**. Pásale, entra a **Crear sala** si quieres tu sala de voz y usa `/nivel` para ver tu progreso.',
             ADD COLUMN IF NOT EXISTS welcome_image_url TEXT NOT NULL DEFAULT '',
             ADD COLUMN IF NOT EXISTS welcome_color TEXT NOT NULL DEFAULT '#E91E63',
+            ADD COLUMN IF NOT EXISTS farewell_mode TEXT NOT NULL DEFAULT 'embed',
+            ADD COLUMN IF NOT EXISTS farewell_title TEXT NOT NULL DEFAULT 'Adiós, {user}',
+            ADD COLUMN IF NOT EXISTS farewell_message TEXT NOT NULL DEFAULT 'Esperamos verte de nuevo pronto.',
+            ADD COLUMN IF NOT EXISTS farewell_image_url TEXT NOT NULL DEFAULT '',
+            ADD COLUMN IF NOT EXISTS farewell_color TEXT NOT NULL DEFAULT '#5865F2',
             ADD COLUMN IF NOT EXISTS levelup_channel_id BIGINT,
             ADD COLUMN IF NOT EXISTS updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()""")
         await connection.execute("""CREATE TABLE IF NOT EXISTS bot_status (
@@ -2010,6 +2015,17 @@ def save_yuri_config(guild_id):
         welcome_color = str(body.get("welcome_color") or "#E91E63").strip().upper()
         if not re.fullmatch(r"#[0-9A-F]{6}", welcome_color):
             raise ValueError("El color de bienvenida debe tener formato #RRGGBB")
+        farewell_mode = str(body.get('farewell_mode') or 'embed').strip().lower()
+        if farewell_mode not in {'embed', 'text'}:
+            raise ValueError('El formato de despedida no es válido')
+        farewell_title = str(body.get('farewell_title') or 'Adiós, {user}').strip()[:256]
+        farewell_message = str(body.get('farewell_message') or 'Esperamos verte de nuevo pronto.').strip()[:2000]
+        farewell_image_url = str(body.get('farewell_image_url') or '').strip()[:1000]
+        if farewell_image_url and not farewell_image_url.startswith(('http://', 'https://')):
+            raise ValueError('La imagen de despedida debe ser una URL http:// o https://')
+        farewell_color = str(body.get('farewell_color') or '#5865F2').strip().upper()
+        if not re.fullmatch(r'#[0-9A-F]{6}', farewell_color):
+            raise ValueError('El color de despedida debe tener formato #RRGGBB')
     except ValueError as error:
         return jsonify({"error": str(error)}), 400
     name = str(body.get("default_name") or "Sala de {owner}").strip()[:100] or "Sala de {owner}"
@@ -2042,8 +2058,8 @@ def save_yuri_config(guild_id):
     run_async(_execute(
         """INSERT INTO yumi_voice_config (guild_id, creator_channel_id, category_id, default_name, default_limit,
                default_privacy, panel_enabled, welcome_channel_id, farewell_channel_id, welcome_mode,
-               welcome_title, welcome_message, welcome_image_url, welcome_color, levelup_channel_id, updated_at)
-           VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,NOW())
+               welcome_title, welcome_message, welcome_image_url, welcome_color, farewell_mode, farewell_title, farewell_message, farewell_image_url, farewell_color, levelup_channel_id, updated_at)
+           VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,NOW())
            ON CONFLICT (guild_id) DO UPDATE SET creator_channel_id=EXCLUDED.creator_channel_id,
                category_id=EXCLUDED.category_id, default_name=EXCLUDED.default_name,
                default_limit=EXCLUDED.default_limit, default_privacy=EXCLUDED.default_privacy,
@@ -2051,9 +2067,12 @@ def save_yuri_config(guild_id):
                farewell_channel_id=EXCLUDED.farewell_channel_id, welcome_mode=EXCLUDED.welcome_mode,
                welcome_title=EXCLUDED.welcome_title, welcome_message=EXCLUDED.welcome_message,
                welcome_image_url=EXCLUDED.welcome_image_url, welcome_color=EXCLUDED.welcome_color,
-               levelup_channel_id=EXCLUDED.levelup_channel_id, updated_at=NOW()""",
+               farewell_mode=EXCLUDED.farewell_mode, farewell_title=EXCLUDED.farewell_title,
+               farewell_message=EXCLUDED.farewell_message, farewell_image_url=EXCLUDED.farewell_image_url,
+               farewell_color=EXCLUDED.farewell_color, levelup_channel_id=EXCLUDED.levelup_channel_id, updated_at=NOW()""",
         guild_id, creator, category, name, limit, privacy, bool(body.get("panel_enabled", True)),
-        welcome, farewell, welcome_mode, welcome_title, welcome_message, welcome_image_url, welcome_color, levelup,
+        welcome, farewell, welcome_mode, welcome_title, welcome_message, welcome_image_url, welcome_color,
+        farewell_mode, farewell_title, farewell_message, farewell_image_url, farewell_color, levelup,
     ))
     run_async(_execute(
         """INSERT INTO yumi_level_config
@@ -2076,6 +2095,46 @@ def save_yuri_config(guild_id):
     ))
     saved = run_async(_fetchrow("SELECT * FROM yumi_level_config WHERE guild_id=$1", guild_id))
     return jsonify({"ok": True, "level_config": dict(saved) if saved else {}})
+
+
+@app.post("/api/yuri/<int:guild_id>/test/<kind>")
+@require_auth
+def test_yuri_social(guild_id, kind):
+    if kind not in {"welcome", "farewell"}:
+        return jsonify({"error": "Tipo de prueba no válido"}), 400
+    config = run_async(_fetchrow("SELECT * FROM yumi_voice_config WHERE guild_id=$1", guild_id))
+    if not config:
+        return jsonify({"error": "Guarda primero la configuración de Yuri"}), 400
+    channel_key = "welcome_channel_id" if kind == "welcome" else "farewell_channel_id"
+    channel_id = config[channel_key]
+    if not channel_id:
+        return jsonify({"error": "Selecciona primero el canal correspondiente"}), 400
+    user = flask_session.get("discord_user") or {}
+    username = str(user.get("username") or "Usuario")[:80]
+    mention = f"<@{user.get('id')}>" if str(user.get("id", "")).isdigit() else username
+    prefix = "welcome" if kind == "welcome" else "farewell"
+    values = {"user": username, "username": username, "server": "este servidor", "member_count": "—", "mention": mention}
+    def render(value):
+        result = str(value or "")
+        for key, val in values.items(): result = result.replace("{" + key + "}", val)
+        return result
+    mode = str(config[f"{prefix}_mode"] or "embed")
+    title = render(config[f"{prefix}_title"])
+    message = render(config[f"{prefix}_message"])
+    image = str(config[f"{prefix}_image_url"] or "")
+    if mode == "text":
+        content = f"{mention} {message}".strip() + (f"\n{image}" if image else "")
+        payload = {"content": content[:2000], "allowed_mentions": {"users": [str(user.get("id"))] if str(user.get("id", "")).isdigit() else []}}
+    else:
+        color = int(str(config[f"{prefix}_color"] or "#5865F2").lstrip("#"), 16)
+        embed = {"title": title[:256], "description": message[:4096], "color": color}
+        if image: embed["image"] = {"url": image}
+        payload = {"content": mention, "embeds": [embed], "allowed_mentions": {"users": [str(user.get("id"))] if str(user.get("id", "")).isdigit() else []}}
+    try:
+        run_async(_discord_request("POST", f"https://discord.com/api/v10/channels/{int(channel_id)}/messages", payload))
+    except (RuntimeError, ValueError) as error:
+        return jsonify({"error": str(error)}), 502
+    return jsonify({"ok": True, "message": "Prueba enviada al canal configurado"})
 
 
 @app.get("/api/yuri/<int:guild_id>/rewards")

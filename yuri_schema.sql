@@ -42,6 +42,11 @@ CREATE TABLE IF NOT EXISTS yumi_voice_config (
     welcome_message TEXT NOT NULL DEFAULT 'Llegaste a **{server}**. Pásale, entra a **Crear sala** si quieres tu sala de voz y usa `/nivel` para ver tu progreso.',
     welcome_image_url TEXT NOT NULL DEFAULT '',
     welcome_color TEXT NOT NULL DEFAULT '#E91E63',
+    farewell_mode TEXT NOT NULL DEFAULT 'embed',
+    farewell_title TEXT NOT NULL DEFAULT 'Adiós, {user}',
+    farewell_message TEXT NOT NULL DEFAULT 'Esperamos verte de nuevo pronto.',
+    farewell_image_url TEXT NOT NULL DEFAULT '',
+    farewell_color TEXT NOT NULL DEFAULT '#5865F2',
     levelup_channel_id BIGINT,
     updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
@@ -102,3 +107,15 @@ CREATE TABLE IF NOT EXISTS yumi_weekly_config (guild_id BIGINT PRIMARY KEY, enab
 CREATE TABLE IF NOT EXISTS yumi_weekly_xp (guild_id BIGINT, user_id BIGINT, week DATE, xp BIGINT NOT NULL DEFAULT 0, PRIMARY KEY (guild_id, week, user_id));
 CREATE TABLE IF NOT EXISTS yumi_achievements (id BIGSERIAL PRIMARY KEY, guild_id BIGINT NOT NULL, name TEXT NOT NULL, metric TEXT NOT NULL, goal BIGINT NOT NULL CHECK (goal >= 1), role_id BIGINT);
 CREATE TABLE IF NOT EXISTS yumi_user_achievements (guild_id BIGINT, user_id BIGINT, achievement_id BIGINT REFERENCES yumi_achievements(id) ON DELETE CASCADE, PRIMARY KEY (guild_id, user_id, achievement_id));
+
+ALTER TABLE yumi_voice_config ADD COLUMN IF NOT EXISTS farewell_mode TEXT NOT NULL DEFAULT 'embed';
+ALTER TABLE yumi_voice_config ADD COLUMN IF NOT EXISTS farewell_title TEXT NOT NULL DEFAULT 'Adiós, {user}';
+ALTER TABLE yumi_voice_config ADD COLUMN IF NOT EXISTS farewell_message TEXT NOT NULL DEFAULT 'Esperamos verte de nuevo pronto.';
+ALTER TABLE yumi_voice_config ADD COLUMN IF NOT EXISTS farewell_image_url TEXT NOT NULL DEFAULT '';
+ALTER TABLE yumi_voice_config ADD COLUMN IF NOT EXISTS farewell_color TEXT NOT NULL DEFAULT '#5865F2';
+
+CREATE TABLE IF NOT EXISTS yumi_temp_room_allowlist (
+    guild_id BIGINT NOT NULL, channel_id BIGINT NOT NULL, user_id BIGINT NOT NULL,
+    added_at TIMESTAMPTZ NOT NULL DEFAULT NOW(), PRIMARY KEY (channel_id, user_id)
+);
+CREATE INDEX IF NOT EXISTS idx_yumi_allowlist_guild ON yumi_temp_room_allowlist (guild_id);
