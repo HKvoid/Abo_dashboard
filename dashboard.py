@@ -1905,6 +1905,7 @@ YURI_MODULES = {
     "levels": "Niveles y XP",
     "rooms": "Salas temporales",
     "welcome": "Bienvenida y despedida",
+    "boosts": "Boosts",
 }
 
 
@@ -1962,6 +1963,92 @@ def get_yuri_modules(guild_id):
         {"key": key, "name": name, "enabled": saved.get(key, True)}
         for key, name in YURI_MODULES.items()
     ]})
+
+
+@app.get("/api/yuri/<int:guild_id>/boosts")
+@require_auth
+def get_yuri_boosts(guild_id):
+    row = run_async(_fetchrow("SELECT * FROM yumi_boost_config WHERE guild_id=$1", guild_id))
+    config = dict(row) if row else {}
+    if config.get("channel_id"):
+        config["channel_id"] = str(config["channel_id"])
+    return jsonify({"config": config})
+
+
+@app.post("/api/yuri/<int:guild_id>/boosts")
+@require_auth
+def save_yuri_boosts(guild_id):
+    body = request.get_json(force=True) or {}
+    try:
+        channels = run_async(_yuri_guild_channels(guild_id))
+        channel_id = _yuri_opt_int(body.get("channel_id"), "Boosts", {0, 5}, channels)
+        mode = str(body.get("mode") or "embed").strip().lower()
+        if mode not in {"embed", "text"}:
+            raise ValueError("El formato de Boosts no es válido")
+        title = str(body.get("title") or "¡Gracias por impulsar {server}!").strip()[:256]
+        message = str(body.get("message") or "¡Gracias {user} por impulsar **{server}**!").strip()[:2000]
+        footer = str(body.get("footer") or "Boosts del servidor: {boost_count}").strip()[:2048]
+        image_url = str(body.get("image_url") or "").strip()[:1000]
+        thumbnail_url = str(body.get("thumbnail_url") or "").strip()[:1000]
+        for label, url in (("imagen", image_url), ("miniatura", thumbnail_url)):
+            if url and not url.startswith(("http://", "https://")):
+                raise ValueError(f"La URL de {label} debe usar http:// o https://")
+        color = str(body.get("color") or "#F47FFF").strip().upper()
+        if not re.fullmatch(r"#[0-9A-F]{6}", color):
+            raise ValueError("El color de Boosts debe tener formato #RRGGBB")
+    except RuntimeError as error:
+        return jsonify({"error": str(error)}), 502
+    except ValueError as error:
+        return jsonify({"error": str(error)}), 400
+    run_async(_execute(
+        """INSERT INTO yumi_boost_config
+           (guild_id, enabled, channel_id, mode, title, message, image_url, thumbnail_url, color, footer, timestamp, updated_at)
+           VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,NOW())
+           ON CONFLICT (guild_id) DO UPDATE SET enabled=EXCLUDED.enabled, channel_id=EXCLUDED.channel_id,
+             mode=EXCLUDED.mode, title=EXCLUDED.title, message=EXCLUDED.message, image_url=EXCLUDED.image_url,
+             thumbnail_url=EXCLUDED.thumbnail_url, color=EXCLUDED.color, footer=EXCLUDED.footer,
+             timestamp=EXCLUDED.timestamp, updated_at=NOW()""",
+        guild_id, bool(body.get("enabled", False)), channel_id, mode, title, message,
+        image_url, thumbnail_url, color, footer, bool(body.get("timestamp", True)),
+    ))
+    return jsonify({"ok": True})
+
+
+@app.post("/api/yuri/<int:guild_id>/boosts/test")
+@require_auth
+def test_yuri_boosts(guild_id):
+    config = run_async(_fetchrow("SELECT * FROM yumi_boost_config WHERE guild_id=$1 AND enabled=TRUE", guild_id))
+    if not config or not config["channel_id"]:
+        return jsonify({"error": "Guarda, activa Boosts y selecciona un canal primero"}), 400
+    user = flask_session.get("discord_user") or {}
+    username = str(user.get("username") or "Usuario")[:80]
+    user_id = str(user.get("id") or "")
+    mention = f"<@{user_id}>" if user_id.isdigit() else username
+    values = {"user": username, "username": username, "server": "este servidor", "member_count": "—", "mention": mention, "boost_count": "prueba", "boost_level": "—", "boost_total": "prueba", "newline": "\\n"}
+    def render(value):
+        result = str(value or "")
+        for key, val in values.items(): result = result.replace("{" + key + "}", val)
+        return result
+    mode = str(config["mode"] or "embed")
+    message = render(config["message"])
+    allowed = {"users": [user_id]} if user_id.isdigit() else {"parse": []}
+    if mode == "text":
+        payload = {"content": f"{mention} {message}"[:2000], "allowed_mentions": allowed}
+    else:
+        try: color = int(str(config["color"] or "#F47FFF").lstrip("#"), 16)
+        except (TypeError, ValueError): color = 0xF47FFF
+        embed = {"title": render(config["title"])[:256], "description": message[:4096], "color": color}
+        if config["image_url"]: embed["image"] = {"url": str(config["image_url"])}
+        if config["thumbnail_url"]: embed["thumbnail"] = {"url": str(config["thumbnail_url"])}
+        else: embed["thumbnail"] = {"url": f"https://cdn.discordapp.com/embed/avatars/0.png"}
+        if config["footer"]: embed["footer"] = {"text": render(config["footer"])[:2048]}
+        if config["timestamp"]: embed["timestamp"] = datetime.now(timezone.utc).isoformat()
+        payload = {"content": mention, "embeds": [embed], "allowed_mentions": allowed}
+    try:
+        run_async(_discord_request("POST", f"https://discord.com/api/v10/channels/{int(config['channel_id'])}/messages", payload))
+    except (RuntimeError, ValueError) as error:
+        return jsonify({"error": str(error)}), 502
+    return jsonify({"ok": True, "message": "Prueba de Boosts enviada"})
 
 
 @app.post("/api/yuri/<int:guild_id>/modules")

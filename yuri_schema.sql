@@ -51,6 +51,17 @@ CREATE TABLE IF NOT EXISTS yumi_voice_config (
     updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
+CREATE TABLE IF NOT EXISTS yumi_boost_config (
+    guild_id BIGINT PRIMARY KEY, enabled BOOLEAN NOT NULL DEFAULT FALSE, channel_id BIGINT,
+    mode TEXT NOT NULL DEFAULT 'embed' CHECK (mode IN ('embed', 'text')),
+    title TEXT NOT NULL DEFAULT '¡Gracias por impulsar {server}!',
+    message TEXT NOT NULL DEFAULT '¡Gracias {user} por impulsar **{server}**!',
+    image_url TEXT NOT NULL DEFAULT '', thumbnail_url TEXT NOT NULL DEFAULT '',
+    color TEXT NOT NULL DEFAULT '#F47FFF',
+    footer TEXT NOT NULL DEFAULT 'Boosts del servidor: {boost_count}',
+    timestamp BOOLEAN NOT NULL DEFAULT TRUE, updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
 CREATE TABLE IF NOT EXISTS yumi_module_config (
     guild_id BIGINT NOT NULL,
     module TEXT NOT NULL,
