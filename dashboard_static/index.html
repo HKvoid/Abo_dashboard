@@ -233,10 +233,12 @@ body{background:radial-gradient(circle at 78% 0%,rgba(22,230,245,.07),transparen
     <button class="nav-item" onclick="show('moty',this)"><span>🏆</span> MOTY</button>
     <button class="nav-item" onclick="show('ia',this)"><span>🤖</span> IA</button>
     <div class="nav-label yuri-nav">Yuri</div>
+    <button class="nav-item yuri-nav" id="nav-yuri-previews" onclick="show('yuri-previews',this)"><span>👁️</span> Previsualizaciones</button>
     <button class="nav-item yuri-nav" id="nav-yuri-overview" onclick="show('yuri-overview',this)"><span>📊</span> Resumen</button>
     <button class="nav-item yuri-nav" id="nav-yuri-rooms" onclick="show('yuri-rooms',this)"><span>🎙️</span> Salas temporales</button>
     <button class="nav-item yuri-nav" id="nav-yuri-levels" onclick="show('yuri-levels',this)"><span>🏅</span> Niveles y XP</button>
     <button class="nav-item yuri-nav" id="nav-yuri-social" onclick="show('yuri-social',this)"><span>💬</span> Bienvenida y despedida</button>
+    <button class="nav-item yuri-nav" id="nav-yuri-boosts" onclick="show('yuri-boosts',this)"><span>🚀</span> Boosts</button>
     <div class="nav-label">Sistema</div>
     <button class="nav-item" onclick="show('permisos',this)"><span>🔐</span> Permisos</button>
     <button class="nav-item" onclick="show('prefix',this)"><span>✨</span> Personalizar</button>
@@ -327,6 +329,19 @@ body{background:radial-gradient(circle at 78% 0%,rgba(22,230,245,.07),transparen
       </div>
     </div>
 
+
+    <!-- ═══ YURI: PREVISUALIZACIONES ═══ -->
+    <div class="panel" id="panel-yuri-previews">
+      <div class="section-heading">Yuri · Previsualizaciones</div><div class="section-sub">Mira cómo se verían los mensajes y paneles de Yuri. Estas vistas no publican nada en Discord y se actualizan mientras editas la configuración.</div>
+      <div class="embed-gallery">
+        <div class="card global-preview-card"><div class="card-title">🎙️ Salas temporales</div><div id="yuri-preview-rooms"></div><div class="global-preview-note">Vista del panel persistente de control de salas.</div></div>
+        <div class="card global-preview-card"><div class="card-title">🏅 Niveles y XP</div><div id="yuri-preview-levels"></div><div class="global-preview-note">Ejemplo del anuncio de subida de nivel y tarjeta de perfil.</div></div>
+        <div class="card global-preview-card"><div class="card-title">👋 Bienvenida</div><div id="yuri-preview-welcome"></div></div>
+        <div class="card global-preview-card"><div class="card-title">🚪 Despedida</div><div id="yuri-preview-farewell"></div></div>
+        <div class="card global-preview-card"><div class="card-title">🚀 Boosts</div><div id="yuri-preview-boosts"></div><div class="global-preview-note">Ejemplo del aviso cuando un miembro impulsa el servidor.</div></div>
+      </div>
+    </div>
+
     <!-- ═══ YURI: RESUMEN ═══ -->
     <div class="panel" id="panel-yuri-overview">
       <div class="section-heading">Yuri · Resumen</div>
@@ -362,6 +377,24 @@ body{background:radial-gradient(circle at 78% 0%,rgba(22,230,245,.07),transparen
         <div class="form-row"><div class="form-group"><label>Formato de despedida</label><select id="rm-farewell-mode"><option value="embed">Embed</option><option value="text">Mensaje tradicional</option></select></div><div class="form-group"><label>Color de despedida</label><input id="rm-farewell-color" type="text" maxlength="7" placeholder="#5865F2"></div></div>
         <div class="form-group"><label>Título de despedida</label><input id="rm-farewell-title" maxlength="256" placeholder="Adiós, {user}"></div><div class="form-group"><label>Mensaje de despedida</label><textarea id="rm-farewell-message" maxlength="2000" placeholder="Esperamos verte de nuevo pronto."></textarea></div><div class="form-group"><label>Imagen de despedida (opcional)</label><input id="rm-farewell-image" type="url" maxlength="1000" placeholder="https://ejemplo.com/despedida.png"></div>
         <div class="hint">Variables disponibles en ambos mensajes: <code>{user}</code>, <code>{username}</code>, <code>{server}</code>, <code>{member_count}</code>, <code>{mention}</code>.</div><div class="actions-bar"><button class="btn btn-ghost" type="button" onclick="testYuriSocial('welcome')">Probar bienvenida</button><button class="btn btn-ghost" type="button" onclick="testYuriSocial('farewell')">Probar despedida</button><button class="btn btn-primary" type="button" onclick="saveYuriConfig()">Guardar</button></div></div>
+    </div>
+
+
+    <!-- ═══ YURI: BOOSTS ═══ -->
+    <div class="panel" id="panel-yuri-boosts">
+      <div class="section-heading">Yuri · Boosts</div><div class="section-sub">Avisa cuando un miembro impulsa el servidor, al estilo de los mensajes de boost de Mimu.</div>
+      <div class="card"><div class="card-title">🚀 Aviso de Boost</div>
+        <div class="toggle-row"><div class="toggle-info"><strong>Activar módulo Boosts</strong><span>Yuri avisará cuando alguien empiece a impulsar el servidor.</span></div><label class="toggle"><input id="rb-enabled" type="checkbox"><span class="toggle-track"></span><span class="toggle-thumb"></span></label></div>
+        <div class="form-group" style="margin-top:16px"><label>Canal de avisos</label><select id="rb-channel"></select><div class="hint">Yuri necesita ver el canal y tener permisos para enviar mensajes e insertar enlaces.</div></div>
+        <div class="form-row"><div class="form-group"><label>Formato</label><select id="rb-mode"><option value="embed">Embed</option><option value="text">Mensaje tradicional</option></select></div><div class="form-group"><label>Color del embed</label><input id="rb-color" type="text" maxlength="7" placeholder="#F47FFF"></div></div>
+        <div class="form-group"><label>Título</label><input id="rb-title" maxlength="256" placeholder="¡Gracias por impulsar {server}!"></div>
+        <div class="form-group"><label>Mensaje</label><textarea id="rb-message" maxlength="2000" placeholder="¡Gracias {user} por impulsar **{server}**!"></textarea></div>
+        <div class="form-row"><div class="form-group"><label>Imagen grande (opcional)</label><input id="rb-image" type="url" maxlength="1000" placeholder="https://ejemplo.com/boost.gif"></div><div class="form-group"><label>Miniatura (opcional)</label><input id="rb-thumbnail" type="url" maxlength="1000" placeholder="https://ejemplo.com/icono.png"></div></div>
+        <div class="form-group"><label>Pie del embed</label><input id="rb-footer" maxlength="2048" placeholder="Boosts del servidor: {boost_count}"></div>
+        <label><input id="rb-timestamp" type="checkbox"> Mostrar fecha y hora</label>
+        <div class="hint" style="margin-top:12px">Variables: <code>{user}</code>, <code>{username}</code>, <code>{server}</code>, <code>{member_count}</code>, <code>{mention}</code>, <code>{boost_count}</code>, <code>{boost_level}</code>, <code>{newline}</code>.</div>
+        <div class="actions-bar"><button class="btn btn-ghost" type="button" onclick="testYuriBoosts()">Probar Boost</button><button class="btn btn-primary" type="button" onclick="saveYuriBoosts()">Guardar Boosts</button></div>
+      </div>
     </div>
 
     <!-- ═══ YURI: NIVELES ═══ -->
@@ -871,7 +904,7 @@ body{background:radial-gradient(circle at 78% 0%,rgba(22,230,245,.07),transparen
 <script>
 // ── State ────────────────────────────────────────────────────────────────────
 let API = '', GUILD = '';
-const TITLES = {overview:'Resumen',statistics:'Estadísticas',previews:'Previsualizaciones',tickets:'Tickets',autoroles:'Autoroles',moderation:'Moderación',warns:'Warns',questions:'Preguntas',moty:'MOTY',ia:'IA',yuri:'Yuri','yuri-overview':'Yuri · Resumen','yuri-rooms':'Yuri · Salas temporales','yuri-levels':'Yuri · Niveles y XP','yuri-social':'Yuri · Bienvenida y despedida',permisos:'Permisos',prefix:'Personalizar'};
+const TITLES = {overview:'Resumen',statistics:'Estadísticas',previews:'Previsualizaciones',tickets:'Tickets',autoroles:'Autoroles',moderation:'Moderación',warns:'Warns',questions:'Preguntas',moty:'MOTY',ia:'IA',yuri:'Yuri','yuri-previews':'Yuri · Previsualizaciones','yuri-overview':'Yuri · Resumen','yuri-rooms':'Yuri · Salas temporales','yuri-levels':'Yuri · Niveles y XP','yuri-social':'Yuri · Bienvenida y despedida','yuri-boosts':'Yuri · Boosts',permisos:'Permisos',prefix:'Personalizar'};
 let warnOffset = 0, warnTotal = 0;
 const WARN_LIMIT = 20;
 let ticketRows = [];
@@ -918,7 +951,7 @@ function show(panel, btn){
   if(panel==='warns')      loadWarns();
   if(panel==='questions')  loadQuestionSettings();
   if(panel==='moty')       loadMoty();
-  if(panel.startsWith('yuri-')) loadYuri();
+  if(panel.startsWith('yuri-')) { loadYuri(); if(panel==='yuri-previews') updateYuriPreviews(); }
 }
 
 function switchBot(bot, btn){
@@ -1902,19 +1935,20 @@ function yuriChannelOptions(list, selected, empty, prefix='#'){ return `<option 
 async function loadYuri(){
   const seq=++YURI_LOAD_SEQ; YURI_READY=false;
   try{
-    const results=await Promise.allSettled([apiFetch('/api/channels/'+GUILD), apiFetch('/api/yuri/'+GUILD), apiFetch('/api/yuri/'+GUILD+'/rewards'), apiFetch('/api/yuri/'+GUILD+'/excluded'), apiFetch('/api/roles/'+GUILD), apiFetch('/api/yuri/'+GUILD+'/modules')]);
+    const results=await Promise.allSettled([apiFetch('/api/channels/'+GUILD), apiFetch('/api/yuri/'+GUILD), apiFetch('/api/yuri/'+GUILD+'/rewards'), apiFetch('/api/yuri/'+GUILD+'/excluded'), apiFetch('/api/roles/'+GUILD), apiFetch('/api/yuri/'+GUILD+'/modules'), apiFetch('/api/yuri/'+GUILD+'/boosts')]);
     if(seq!==YURI_LOAD_SEQ) return;
     const required=(index,label)=>{ const result=results[index]; if(result.status!=='fulfilled') throw new Error(label+': '+(result.reason?.message||'error de API')); return result.value; };
     const optional=(index,fallback)=>results[index].status==='fulfilled'?results[index].value:fallback;
     const ch=required(0,'No se pudieron cargar los canales');
     const data=required(1,'No se pudo cargar la configuración de Yuri');
-    const rewards=optional(2,[]), excluded=optional(3,{excluded_channel_ids:[]}), roles=optional(4,{roles:[]}), modules=optional(5,{modules:[]});
+    const rewards=optional(2,[]), excluded=optional(3,{excluded_channel_ids:[]}), roles=optional(4,{roles:[]}), modules=optional(5,{modules:[]}), boosts=optional(6,{config:{}});
     YURI_VOICE=ch.voice_channels||[]; const text=ch.channels||[], cats=ch.categories||[], c=data.config||{}, lc=data.level_config||{}; YURI_TEXT=text;
     document.getElementById('rm-creator').innerHTML=yuriChannelOptions(YURI_VOICE,c.creator_channel_id,'— Selecciona un canal de voz —','🔊 ');
     document.getElementById('rm-category').innerHTML='<option value="">Misma categoría del canal creador</option>'+cats.map(x=>`<option value="${esc(x.id)}" ${String(c.category_id||'')===String(x.id)?'selected':''}>${esc(x.name)}</option>`).join('');
     document.getElementById('rm-welcome').innerHTML=yuriChannelOptions(text,c.welcome_channel_id);
     document.getElementById('rm-farewell').innerHTML=yuriChannelOptions(text,c.farewell_channel_id);
     document.getElementById('rm-levelup-channel').innerHTML=yuriChannelOptions(YURI_TEXT,c.levelup_channel_id,'— Canal actual —','#');
+    const bc=boosts.config||{}; document.getElementById('rb-channel').innerHTML=yuriChannelOptions(text,bc.channel_id,'— Selecciona un canal —'); setCheck('rb-enabled',bc.enabled===true); setVal('rb-mode',bc.mode||'embed'); setVal('rb-color',bc.color||'#F47FFF'); setVal('rb-title',bc.title||'¡Gracias por impulsar {server}!'); setVal('rb-message',bc.message||'¡Gracias {user} por impulsar **{server}**!'); setVal('rb-image',bc.image_url||''); setVal('rb-thumbnail',bc.thumbnail_url||''); setVal('rb-footer',bc.footer||'Boosts del servidor: {boost_count}'); setCheck('rb-timestamp',bc.timestamp!==false);
     setVal('rm-welcome-mode',c.welcome_mode||'embed'); setVal('rm-welcome-title',c.welcome_title||'Bienvenido, {user}'); setVal('rm-welcome-message',c.welcome_message||'Llegaste a **{server}**.'); setVal('rm-welcome-image',c.welcome_image_url||''); setVal('rm-welcome-color',c.welcome_color||'#E91E63'); setVal('rm-farewell-mode',c.farewell_mode||'embed'); setVal('rm-farewell-title',c.farewell_title||'Adiós, {user}'); setVal('rm-farewell-message',c.farewell_message||'Esperamos verte de nuevo pronto.'); setVal('rm-farewell-image',c.farewell_image_url||''); setVal('rm-farewell-color',c.farewell_color||'#5865F2');
     const excl=new Set(excluded.excluded_channel_ids||[]);
     const all=[...cats.map(x=>({...x,name:'📁 '+x.name})),...text,...YURI_VOICE];
@@ -1932,6 +1966,7 @@ async function loadYuri(){
     document.getElementById('rm-rewards').innerHTML=rewards.length?rewards.map(r=>`<div class="feed-item" style="display:flex;justify-content:space-between;align-items:center"><div>Nivel <b>${r.level}</b> → ${esc((window.YURI_ROLES||{})[String(r.role_id)]||('Rol '+r.role_id))} ${r.announce?'':'· sin anuncio'}</div><button class="btn btn-danger btn-sm" type="button" onclick="deleteYuriReward(${r.level})">Eliminar</button></div>`).join(''):'<div class="empty">Sin recompensas configuradas.</div>';
     document.getElementById('rm-modules').innerHTML=(modules.modules||[]).map(m=>`<div class="toggle-row"><div class="toggle-info"><strong>${esc(m.name)}</strong><span>${m.enabled?'Activo':'Desactivado'}</span></div><label class="toggle"><input type="checkbox" data-yuri-module="${esc(m.key)}" ${m.enabled?'checked':''}><span class="toggle-track"></span><span class="toggle-thumb"></span></label></div>`).join('');
     YURI_READY=true;
+    updateYuriPreviews();
     loadYuriExtras();
     hydrateUsers();
   }catch(e){ if(seq===YURI_LOAD_SEQ){ YURI_READY=false; console.error('loadYuri:',e); toast(e.message||'No se pudo cargar Yuri','error'); } }
@@ -1988,6 +2023,33 @@ async function saveYuriConfig(){
   }catch(e){ toast(e.message||'No se pudo guardar','error'); }
 }
 async function testYuriSocial(kind){ try{ await apiFetch('/api/yuri/'+GUILD+'/test/'+kind,{method:'POST',body:'{}'}); toast((kind==='welcome'?'Bienvenida':'Despedida')+' de prueba enviada ✅'); }catch(e){ toast(e.message||'No se pudo enviar la prueba','error'); } }
+function yuriBoostPayload(){ return {enabled:getCheck('rb-enabled'),channel_id:getVal('rb-channel'),mode:getVal('rb-mode'),color:getVal('rb-color'),title:getVal('rb-title'),message:getVal('rb-message'),image_url:getVal('rb-image'),thumbnail_url:getVal('rb-thumbnail'),footer:getVal('rb-footer'),timestamp:getCheck('rb-timestamp')}; }
+async function saveYuriBoosts(){ try{ await apiFetch('/api/yuri/'+GUILD+'/boosts',{method:'POST',body:JSON.stringify(yuriBoostPayload())}); toast('Configuración de Boosts guardada ✅'); loadYuri(); }catch(e){ toast(e.message||'No se pudieron guardar los Boosts','error'); } }
+async function testYuriBoosts(){ try{ await apiFetch('/api/yuri/'+GUILD+'/boosts/test',{method:'POST',body:'{}'}); toast('Prueba de Boost enviada ✅'); }catch(e){ toast(e.message||'No se pudo enviar la prueba','error'); } }
+
+function yuriPreviewText(value){
+  return String(value||'').replaceAll('{user}','Skrael').replaceAll('{username}','skrael').replaceAll('{server}','Tu servidor').replaceAll('{member_count}','128').replaceAll('{mention}','@Skrael').replaceAll('{boost_count}','12').replaceAll('{boost_total}','12').replaceAll('{boost_level}','2').replaceAll('{level}','10').replaceAll('{newline}','\n');
+}
+function yuriPreviewEmbed(title,message,color,image,footer){
+  const safeColor=/^#[0-9a-f]{6}$/i.test(color||'')?color:'#16e6f5';
+  const img=image&&/^https?:\/\//i.test(image)?`<img src="${esc(image)}" alt="Imagen de previsualización">`:'';
+  return `<div class="discord-embed-preview"><div class="discord-embed-accent" style="background:${safeColor}"></div><div class="discord-embed-content"><div class="discord-preview-author">Yuri · ejemplo</div><strong>${esc(yuriPreviewText(title)||'Sin título')}</strong><p style="white-space:pre-wrap;margin-top:7px">${esc(yuriPreviewText(message)||'Sin mensaje')}</p>${img}<div class="discord-preview-footer">${esc(yuriPreviewText(footer)||'')}</div></div></div>`;
+}
+function updateYuriPreviews(){
+  const rooms=document.getElementById('yuri-preview-rooms');
+  if(rooms){ const roomName=yuriPreviewText(getVal('rm-name')||'Sala de {owner}').replaceAll('{owner}','Skrael'), roomLimit=getVal('rm-limit')||'0', privacy=getVal('rm-privacy')||'public'; rooms.innerHTML=`<div class="ticket-components-preview"><div class="ticket-components-head"><div class="ticket-preview-title">${esc(roomName)}</div><div class="ticket-preview-desc">Usa los botones para administrar tu sala temporal.</div></div><div class="ticket-components-section"><div class="ticket-components-section-text"><strong>Control de sala</strong><span>${roomLimit==='0'?'Sin límite':`Límite: ${esc(roomLimit)}`} · ${privacy==='private'?'Privada':privacy==='allowlist'?'Solo permitidos':'Pública'} · permisos</span></div><div class="ticket-preview-buttons"><button class="ticket-preview-button">✏️</button><button class="ticket-preview-button">👥</button><button class="ticket-preview-button">🛡️</button><button class="ticket-preview-button style-success">➕</button><button class="ticket-preview-button style-danger">🗑️</button></div></div></div>`; }
+  const levels=document.getElementById('yuri-preview-levels');
+  if(levels){ const msg=yuriPreviewText(getVal('rm-levelup-message')||'✨ {user} subió al nivel **{level}**.'); levels.innerHTML=`<div class="discord-embed-preview"><div class="discord-embed-accent" style="background:#a78bfa"></div><div class="discord-embed-content"><div class="discord-preview-author">🏅 Progreso de niveles</div><strong>¡Nivel 10 alcanzado!</strong><p style="white-space:pre-wrap;margin-top:7px">${esc(msg)}</p><div class="discord-preview-meta"><span>⭐ 2,450 XP</span><span>🔥 4 días de racha</span><span>🏆 Puesto #3</span></div></div></div>`; }
+  const welcomeMode=getVal('rm-welcome-mode'), welcomeTitle=getVal('rm-welcome-title')||'Bienvenido, {user}', welcomeMsg=getVal('rm-welcome-message')||'Llegaste a **{server}**.', welcomeImg=getVal('rm-welcome-image'), welcomeColor=getVal('rm-welcome-color')||'#E91E63';
+  const farewellMode=getVal('rm-farewell-mode'), farewellTitle=getVal('rm-farewell-title')||'Adiós, {user}', farewellMsg=getVal('rm-farewell-message')||'Esperamos verte de nuevo pronto.', farewellImg=getVal('rm-farewell-image'), farewellColor=getVal('rm-farewell-color')||'#5865F2';
+  const welcome=document.getElementById('yuri-preview-welcome'), farewell=document.getElementById('yuri-preview-farewell');
+  if(welcome) welcome.innerHTML=welcomeMode==='text'?`<div class="ticket-preview"><strong>@Skrael</strong> ${esc(yuriPreviewText(welcomeMsg))}${welcomeImg?`<br><a href="${esc(welcomeImg)}">${esc(welcomeImg)}</a>`:''}</div>`:yuriPreviewEmbed(welcomeTitle,welcomeMsg,welcomeColor,welcomeImg,'Miembro #128');
+  if(farewell) farewell.innerHTML=farewellMode==='text'?`<div class="ticket-preview"><strong>@Skrael</strong> ${esc(yuriPreviewText(farewellMsg))}${farewellImg?`<br><a href="${esc(farewellImg)}">${esc(farewellImg)}</a>`:''}</div>`:yuriPreviewEmbed(farewellTitle,farewellMsg,farewellColor,farewellImg,'Miembro #128');
+  const boosts=document.getElementById('yuri-preview-boosts');
+  if(boosts){ const mode=getVal('rb-mode'), title=getVal('rb-title')||'¡Gracias por impulsar {server}!', msg=getVal('rb-message')||'¡Gracias {user} por impulsar **{server}**!', image=getVal('rb-image'), thumb=getVal('rb-thumbnail'), color=getVal('rb-color')||'#F47FFF', footer=getVal('rb-footer')||'Boosts del servidor: {boost_count}'; boosts.innerHTML=mode==='text'?`<div class="ticket-preview"><strong>@Skrael</strong> ${esc(yuriPreviewText(msg))}${image?`<br><a href="${esc(image)}">${esc(image)}</a>`:''}</div>`:yuriPreviewEmbed(title,msg,color,image,footer)+(thumb&&/^https?:\/\//i.test(thumb)?`<div class="hint" style="margin-top:6px">Miniatura: ${esc(thumb)}</div>`:''); }
+}
+['rm-name','rm-limit','rm-privacy','rm-levelup-message','rm-welcome-mode','rm-welcome-title','rm-welcome-message','rm-welcome-image','rm-welcome-color','rm-farewell-mode','rm-farewell-title','rm-farewell-message','rm-farewell-image','rm-farewell-color','rb-mode','rb-title','rb-message','rb-image','rb-thumbnail','rb-color','rb-footer'].forEach(id=>document.getElementById(id)?.addEventListener('input',updateYuriPreviews));
+
 function saveYuriReward(){ apiFetch('/api/yuri/'+GUILD+'/rewards',{method:'POST',body:JSON.stringify({level:getVal('rm-reward-level'),role_id:getVal('rm-reward-role'),announce:getCheck('rm-reward-announce')})}).then(()=>{toast('Recompensa guardada ✅'); loadYuri();}).catch(e=>toast(e.message||'No se pudo guardar','error')); }
 function deleteYuriReward(level){ if(!confirm('¿Eliminar esta recompensa?'))return; apiFetch('/api/yuri/'+GUILD+'/rewards/'+level,{method:'DELETE'}).then(()=>loadYuri()).catch(e=>toast(e.message,'error')); }
 function saveYuriExcluded(){ const ids=[...document.getElementById('rm-excluded').selectedOptions].map(o=>o.value); apiFetch('/api/yuri/'+GUILD+'/excluded',{method:'POST',body:JSON.stringify({excluded_channel_ids:ids})}).then(()=>toast('Canales sin XP guardados ✅')).catch(e=>toast(e.message,'error')); }
