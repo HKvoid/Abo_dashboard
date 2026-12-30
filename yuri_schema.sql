@@ -37,6 +37,11 @@ CREATE TABLE IF NOT EXISTS yumi_voice_config (
     panel_enabled BOOLEAN NOT NULL DEFAULT TRUE,
     welcome_channel_id BIGINT,
     farewell_channel_id BIGINT,
+    welcome_mode TEXT NOT NULL DEFAULT 'embed',
+    welcome_title TEXT NOT NULL DEFAULT 'Bienvenido, {user}',
+    welcome_message TEXT NOT NULL DEFAULT 'Llegaste a **{server}**. Pásale, entra a **Crear sala** si quieres tu sala de voz y usa `/nivel` para ver tu progreso.',
+    welcome_image_url TEXT NOT NULL DEFAULT '',
+    welcome_color TEXT NOT NULL DEFAULT '#E91E63',
     levelup_channel_id BIGINT,
     updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );

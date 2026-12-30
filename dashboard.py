@@ -135,6 +135,11 @@ async def _init_pool_inner():
             ADD COLUMN IF NOT EXISTS panel_enabled BOOLEAN NOT NULL DEFAULT TRUE,
             ADD COLUMN IF NOT EXISTS welcome_channel_id BIGINT,
             ADD COLUMN IF NOT EXISTS farewell_channel_id BIGINT,
+            ADD COLUMN IF NOT EXISTS welcome_mode TEXT NOT NULL DEFAULT 'embed',
+            ADD COLUMN IF NOT EXISTS welcome_title TEXT NOT NULL DEFAULT 'Bienvenido, {user}',
+            ADD COLUMN IF NOT EXISTS welcome_message TEXT NOT NULL DEFAULT 'Llegaste a **{server}**. Pásale, entra a **Crear sala** si quieres tu sala de voz y usa `/nivel` para ver tu progreso.',
+            ADD COLUMN IF NOT EXISTS welcome_image_url TEXT NOT NULL DEFAULT '',
+            ADD COLUMN IF NOT EXISTS welcome_color TEXT NOT NULL DEFAULT '#E91E63',
             ADD COLUMN IF NOT EXISTS levelup_channel_id BIGINT,
             ADD COLUMN IF NOT EXISTS updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()""")
         await connection.execute("""CREATE TABLE IF NOT EXISTS bot_status (
@@ -1994,6 +1999,17 @@ def save_yuri_config(guild_id):
         welcome = _yuri_opt_int(body.get("welcome_channel_id"), "bienvenida", {0, 5}, channels)
         farewell = _yuri_opt_int(body.get("farewell_channel_id"), "despedida", {0, 5}, channels)
         levelup = _yuri_opt_int(body.get("levelup_channel_id"), "anuncios de nivel", {0, 5}, channels)
+        welcome_mode = str(body.get("welcome_mode") or "embed").strip().lower()
+        if welcome_mode not in {"embed", "text"}:
+            raise ValueError("El formato de bienvenida no es válido")
+        welcome_title = str(body.get("welcome_title") or "Bienvenido, {user}").strip()[:256]
+        welcome_message = str(body.get("welcome_message") or "Llegaste a **{server}**.").strip()[:2000]
+        welcome_image_url = str(body.get("welcome_image_url") or "").strip()[:1000]
+        if welcome_image_url and not welcome_image_url.startswith(("http://", "https://")):
+            raise ValueError("La imagen de bienvenida debe ser una URL http:// o https://")
+        welcome_color = str(body.get("welcome_color") or "#E91E63").strip().upper()
+        if not re.fullmatch(r"#[0-9A-F]{6}", welcome_color):
+            raise ValueError("El color de bienvenida debe tener formato #RRGGBB")
     except ValueError as error:
         return jsonify({"error": str(error)}), 400
     name = str(body.get("default_name") or "Sala de {owner}").strip()[:100] or "Sala de {owner}"
@@ -2025,15 +2041,19 @@ def save_yuri_config(guild_id):
     levelup_message = str(level_body.get("levelup_message") or "✨ {user} subió al nivel **{level}**.").strip()[:500]
     run_async(_execute(
         """INSERT INTO yumi_voice_config (guild_id, creator_channel_id, category_id, default_name, default_limit,
-               default_privacy, panel_enabled, welcome_channel_id, farewell_channel_id, levelup_channel_id, updated_at)
-           VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,NOW())
+               default_privacy, panel_enabled, welcome_channel_id, farewell_channel_id, welcome_mode,
+               welcome_title, welcome_message, welcome_image_url, welcome_color, levelup_channel_id, updated_at)
+           VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,NOW())
            ON CONFLICT (guild_id) DO UPDATE SET creator_channel_id=EXCLUDED.creator_channel_id,
                category_id=EXCLUDED.category_id, default_name=EXCLUDED.default_name,
                default_limit=EXCLUDED.default_limit, default_privacy=EXCLUDED.default_privacy,
                panel_enabled=EXCLUDED.panel_enabled, welcome_channel_id=EXCLUDED.welcome_channel_id,
-               farewell_channel_id=EXCLUDED.farewell_channel_id, levelup_channel_id=EXCLUDED.levelup_channel_id, updated_at=NOW()""",
+               farewell_channel_id=EXCLUDED.farewell_channel_id, welcome_mode=EXCLUDED.welcome_mode,
+               welcome_title=EXCLUDED.welcome_title, welcome_message=EXCLUDED.welcome_message,
+               welcome_image_url=EXCLUDED.welcome_image_url, welcome_color=EXCLUDED.welcome_color,
+               levelup_channel_id=EXCLUDED.levelup_channel_id, updated_at=NOW()""",
         guild_id, creator, category, name, limit, privacy, bool(body.get("panel_enabled", True)),
-        welcome, farewell, levelup,
+        welcome, farewell, welcome_mode, welcome_title, welcome_message, welcome_image_url, welcome_color, levelup,
     ))
     run_async(_execute(
         """INSERT INTO yumi_level_config
