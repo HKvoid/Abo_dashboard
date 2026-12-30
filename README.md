@@ -31,7 +31,3 @@ Los roles de comandos y los roles que `/scan` debe revisar se seleccionan desde 
 ## Sesión persistente
 
 La sesión dura 30 días (configurable con `SESSION_DAYS`) y se renueva con el uso. Mantén `FLASK_SESSION_SECRET` fijo en Railway: si lo cambias, todas las sesiones se cierran.
-
-## Sección Rumi
-
-El dashboard incluye la sección **Rumi** para configurar su canal creador, categoría, nombre, límite y privacidad de salas, panel de botones, bienvenida, despedida, canales de bromas, recompensas por nivel, canales sin XP y memoria pública. Las tablas `rumi_*` y `shared_*` se crean automáticamente (`rumi_schema.sql`). La publicación del panel se hace mediante un evento `publish_panel` que Rumi procesa en menos de 30 segundos.
