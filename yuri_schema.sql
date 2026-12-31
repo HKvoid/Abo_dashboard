@@ -13,6 +13,16 @@ CREATE TABLE IF NOT EXISTS yumi_user_stats (
     PRIMARY KEY (guild_id, user_id)
 );
 
+CREATE TABLE IF NOT EXISTS yumi_user_profiles (
+    guild_id BIGINT NOT NULL,
+    user_id BIGINT NOT NULL,
+    bio TEXT NOT NULL DEFAULT '',
+    title TEXT NOT NULL DEFAULT '',
+    color TEXT NOT NULL DEFAULT '#409CFF',
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    PRIMARY KEY (guild_id, user_id)
+);
+
 CREATE TABLE IF NOT EXISTS yumi_level_rewards (
     guild_id BIGINT NOT NULL,
     level INTEGER NOT NULL CHECK (level >= 1),
