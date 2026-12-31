@@ -189,6 +189,35 @@ body{background:radial-gradient(circle at 78% 0%,rgba(22,230,245,.07),transparen
 .stat-value.value-pop{animation:aboPop .34s ease both}
 #toast{transform:translate(-50%,8px);transition:opacity .2s ease,transform .2s ease,box-shadow .2s ease}#toast.show{transform:translate(-50%,0);box-shadow:0 12px 30px rgba(0,0,0,.28)}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.001ms!important;animation-iteration-count:1!important;scroll-behavior:auto!important;transition-duration:.001ms!important}}
+/* ── Yuri: identidad visual propia (antes heredaba todo de Abo) ── */
+:root{--yuri:#ff7ac6;--yuri-d:#e85fb0;--yuri-soft:rgba(255,122,198,.16)}
+body.yuri-mode{background:radial-gradient(circle at 78% 0%,rgba(255,122,198,.08),transparent 28%),var(--bg)}
+body.yuri-mode .bot-avatar{background:linear-gradient(135deg,var(--yuri),var(--community));box-shadow:0 0 22px rgba(255,122,198,.4)}
+body.yuri-mode .nav-item.active{background:linear-gradient(90deg,rgba(255,122,198,.2),rgba(167,139,250,.1));box-shadow:inset 3px 0 0 var(--yuri),0 8px 24px rgba(0,0,0,.18);color:var(--yuri)}
+body.yuri-mode .bot-switch-btn.active{background:rgba(255,122,198,.16);border-color:var(--yuri);color:var(--yuri)}
+body.yuri-mode .guild-pill{color:var(--yuri)}
+body.yuri-mode .eyebrow{color:var(--yuri)}
+body.yuri-mode .hero-action{background:linear-gradient(135deg,var(--yuri),#c24dff);box-shadow:0 10px 26px rgba(255,122,198,.22)}
+body.yuri-mode input:focus,body.yuri-mode textarea:focus,body.yuri-mode select:focus{border-color:var(--yuri);box-shadow:0 0 0 3px rgba(255,122,198,.18)}
+body.yuri-mode .toggle input:checked~.toggle-track{background:var(--yuri)}
+body.yuri-mode .btn-primary{background:linear-gradient(135deg,var(--yuri),var(--yuri-d));box-shadow:0 0 18px rgba(255,122,198,.25);color:#2b0a1d}
+body.yuri-mode .card:hover{border-color:rgba(255,122,198,.28)}
+body.yuri-mode .stat-card:hover{border-color:rgba(255,122,198,.35);box-shadow:0 12px 28px rgba(255,122,198,.08)}
+body.yuri-mode .status-dot:not(.off){background:var(--yuri);box-shadow:0 0 6px var(--yuri)}
+body.yuri-mode .status-dot:not(.off){animation:yuriPulse 2.2s ease-in-out infinite}
+@keyframes yuriPulse{0%,100%{box-shadow:0 0 6px var(--yuri)}50%{box-shadow:0 0 14px var(--yuri),0 0 24px rgba(255,122,198,.25)}}
+.yuri-stat-icon{background:var(--yuri-soft)!important;color:var(--yuri)!important}
+.yuri-stat .stat-value{color:var(--yuri)}
+.yuri-modules-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:10px}
+.yuri-module-card{display:flex;gap:11px;align-items:flex-start;background:var(--surface-2);border:1px solid var(--border);border-radius:10px;padding:13px 14px;transition:border-color .15s ease,transform .15s ease}
+.yuri-module-card:hover{border-color:var(--yuri);transform:translateY(-2px)}
+.yuri-module-ico{width:32px;height:32px;border-radius:9px;display:grid;place-items:center;background:var(--yuri-soft);font-size:15px;flex:none}
+.yuri-module-body{flex:1;min-width:0}
+.yuri-module-body strong{display:block;font-size:13px;font-weight:600;margin-bottom:5px}
+.yuri-module-status{display:inline-flex;align-items:center;gap:5px;font-size:11px;color:var(--muted);font-weight:600}
+.yuri-module-status i{width:7px;height:7px;border-radius:50%;background:var(--muted);display:inline-block}
+.yuri-module-card.on .yuri-module-status{color:var(--yuri)}.yuri-module-card.on .yuri-module-status i{background:var(--yuri);box-shadow:0 0 6px var(--yuri)}
+.yuri-module-toggle{margin-left:auto}
 </style>
 </head>
 <body>
@@ -208,8 +237,8 @@ body{background:radial-gradient(circle at 78% 0%,rgba(22,230,245,.07),transparen
 <div id="app-wrap" style="display:none;width:100%">
 <aside class="sidebar">
   <div class="sidebar-header">
-    <div class="bot-avatar">🤖</div>
-    <div class="bot-name">Abo</div>
+    <div class="bot-avatar" id="sb-bot-avatar">🤖</div>
+    <div class="bot-name" id="sb-bot-name">Abo</div>
     <div class="bot-status"><div class="status-dot"></div><span id="sb-guild">—</span></div>
   </div>
   <div class="bot-switcher">
@@ -344,14 +373,23 @@ body{background:radial-gradient(circle at 78% 0%,rgba(22,230,245,.07),transparen
 
     <!-- ═══ YURI: RESUMEN ═══ -->
     <div class="panel" id="panel-yuri-overview">
-      <div class="section-heading">Yuri · Resumen</div>
-      <div class="section-sub">Actividad general de Yuri: niveles, XP, rachas y estado de la configuración.</div>
-      <div class="card"><div class="card-title">📊 Actividad</div><div class="hint" id="rm-totals">Cargando…</div><div id="rm-ranking" style="margin-top:12px"></div></div>
-      <div class="card">
-        <div class="card-title">⚙️ Módulos de Yuri</div>
-        <div class="hint" style="margin-bottom:14px">Desactivar un módulo detiene sus eventos y comandos en este servidor. Los datos existentes no se eliminan.</div>
-        <div id="rm-modules"></div>
-        <div class="actions-bar"><button class="btn btn-primary" type="button" onclick="saveYuriModules()">Guardar módulos</button></div>
+      <div class="overview-hero">
+        <div><div class="eyebrow">YURI · NIVELES Y COMUNIDAD</div><div class="section-heading">Resumen</div><div class="section-sub">Actividad general de Yuri: niveles, XP, rachas y estado de la configuración.</div></div>
+      </div>
+      <div class="stats-row overview-stats">
+        <div class="stat-card community-stat yuri-stat"><div class="stat-icon yuri-stat-icon">🧑‍🤝‍🧑</div><div><div class="stat-label">Miembros con XP</div><div class="stat-value" id="yr-users">…</div></div></div>
+        <div class="stat-card community-stat yuri-stat"><div class="stat-icon yuri-stat-icon">⚡</div><div><div class="stat-label">Activos hoy</div><div class="stat-value" id="yr-active">…</div></div></div>
+        <div class="stat-card community-stat yuri-stat"><div class="stat-icon yuri-stat-icon">💬</div><div><div class="stat-label">XP por mensajes</div><div class="stat-value" id="yr-msgxp">…</div></div></div>
+        <div class="stat-card community-stat yuri-stat"><div class="stat-icon yuri-stat-icon">🎙️</div><div><div class="stat-label">XP por voz</div><div class="stat-value" id="yr-voicexp">…</div></div></div>
+      </div>
+      <div class="community-grid">
+        <div class="card compact-table-card"><div class="card-title">🏆 Ranking del servidor</div><div id="rm-ranking"></div></div>
+        <div class="card">
+          <div class="card-title">⚙️ Módulos de Yuri</div>
+          <div class="hint" style="margin-bottom:14px">Desactivar un módulo detiene sus eventos y comandos en este servidor. Los datos existentes no se eliminan.</div>
+          <div id="rm-modules" class="yuri-modules-grid"></div>
+          <div class="actions-bar"><button class="btn btn-primary" type="button" onclick="saveYuriModules()">Guardar módulos</button></div>
+        </div>
       </div>
     </div>
 
@@ -956,6 +994,9 @@ function show(panel, btn){
 
 function switchBot(bot, btn){
   const isYuri = bot === 'yuri';
+  document.body.classList.toggle('yuri-mode', isYuri);
+  document.getElementById('sb-bot-avatar').textContent = isYuri ? '👧' : '🤖';
+  document.getElementById('sb-bot-name').textContent = isYuri ? 'Yuri' : 'Abo';
   document.querySelectorAll('.sidebar nav .nav-item').forEach(item=>{
     item.style.display = isYuri
       ? (item.classList.contains('yuri-nav') ? 'flex' : 'none')
@@ -1961,10 +2002,14 @@ async function loadYuri(){
     window.YURI_ROLES=Object.fromEntries((roles.roles||[]).map(r=>[String(r.id),r.name]));
     document.getElementById('rm-reward-role').innerHTML='<option value="">— Selecciona un rol —</option>'+(roles.roles||[]).map(r=>`<option value="${esc(r.id)}">${esc(r.name)}</option>`).join('');
     const t=data.totals||{};
-    document.getElementById('rm-totals').textContent=`Miembros con XP: ${t.users||0} · Activos hoy: ${t.active_today||0} · XP por mensajes: ${Number(t.message_xp||0).toLocaleString()} · XP por voz: ${Number(t.voice_xp||0).toLocaleString()}`;
+    document.getElementById('yr-users').textContent=Number(t.users||0).toLocaleString();
+    document.getElementById('yr-active').textContent=Number(t.active_today||0).toLocaleString();
+    document.getElementById('yr-msgxp').textContent=Number(t.message_xp||0).toLocaleString();
+    document.getElementById('yr-voicexp').textContent=Number(t.voice_xp||0).toLocaleString();
     document.getElementById('rm-ranking').innerHTML=(data.ranking||[]).length?`<table class="tbl" style="width:100%"><thead><tr><th>#</th><th>Usuario</th><th>Nivel</th><th>XP</th><th>Racha</th></tr></thead><tbody>${data.ranking.map((r,i)=>`<tr><td>${i+1}</td><td>${usr(r.user_id)}</td><td>${r.level}</td><td>${Number(r.xp).toLocaleString()}</td><td>🔥 ${r.streak}</td></tr>`).join('')}</tbody></table>`:'<div class="empty">Todavía no hay XP registrada.</div>';
     document.getElementById('rm-rewards').innerHTML=rewards.length?rewards.map(r=>`<div class="feed-item" style="display:flex;justify-content:space-between;align-items:center"><div>Nivel <b>${r.level}</b> → ${esc((window.YURI_ROLES||{})[String(r.role_id)]||('Rol '+r.role_id))} ${r.announce?'':'· sin anuncio'}</div><button class="btn btn-danger btn-sm" type="button" onclick="deleteYuriReward(${r.level})">Eliminar</button></div>`).join(''):'<div class="empty">Sin recompensas configuradas.</div>';
-    document.getElementById('rm-modules').innerHTML=(modules.modules||[]).map(m=>`<div class="toggle-row"><div class="toggle-info"><strong>${esc(m.name)}</strong><span>${m.enabled?'Activo':'Desactivado'}</span></div><label class="toggle"><input type="checkbox" data-yuri-module="${esc(m.key)}" ${m.enabled?'checked':''}><span class="toggle-track"></span><span class="toggle-thumb"></span></label></div>`).join('');
+    const YURI_MODULE_ICONS={levels:'🏅',rooms:'🎙️',welcome:'💬',boosts:'🚀'};
+    document.getElementById('rm-modules').innerHTML=(modules.modules||[]).map(m=>`<div class="yuri-module-card ${m.enabled?'on':''}"><div class="yuri-module-ico">${YURI_MODULE_ICONS[m.key]||'🧩'}</div><div class="yuri-module-body"><strong>${esc(m.name)}</strong><span class="yuri-module-status"><i></i>${m.enabled?'Activo':'Desactivado'}</span></div><label class="toggle yuri-module-toggle"><input type="checkbox" data-yuri-module="${esc(m.key)}" ${m.enabled?'checked':''} onchange="this.closest('.yuri-module-card').classList.toggle('on',this.checked);this.closest('.yuri-module-card').querySelector('.yuri-module-status').innerHTML='<i></i>'+(this.checked?'Activo':'Desactivado')"><span class="toggle-track"></span><span class="toggle-thumb"></span></label></div>`).join('');
     YURI_READY=true;
     updateYuriPreviews();
     loadYuriExtras();
