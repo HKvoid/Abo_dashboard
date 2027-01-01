@@ -189,38 +189,6 @@ body{background:radial-gradient(circle at 78% 0%,rgba(22,230,245,.07),transparen
 .stat-value.value-pop{animation:aboPop .34s ease both}
 #toast{transform:translate(-50%,8px);transition:opacity .2s ease,transform .2s ease,box-shadow .2s ease}#toast.show{transform:translate(-50%,0);box-shadow:0 12px 30px rgba(0,0,0,.28)}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.001ms!important;animation-iteration-count:1!important;scroll-behavior:auto!important;transition-duration:.001ms!important}}
-/* ── Yuri: identidad visual propia (antes heredaba todo de Abo) ── */
-:root{--yuri:#ff7ac6;--yuri-d:#e85fb0;--yuri-soft:rgba(255,122,198,.16)}
-body.yuri-mode{background:radial-gradient(circle at 78% 0%,rgba(255,122,198,.08),transparent 28%),var(--bg)}
-body.yuri-mode .bot-avatar{background:linear-gradient(135deg,var(--yuri),var(--community));box-shadow:0 0 22px rgba(255,122,198,.4)}
-body.yuri-mode .nav-item.active{background:linear-gradient(90deg,rgba(255,122,198,.2),rgba(167,139,250,.1));box-shadow:inset 3px 0 0 var(--yuri),0 8px 24px rgba(0,0,0,.18);color:var(--yuri)}
-body.yuri-mode .bot-switch-btn.active{background:rgba(255,122,198,.16);border-color:var(--yuri);color:var(--yuri)}
-body.yuri-mode .guild-pill{color:var(--yuri)}
-body.yuri-mode .eyebrow{color:var(--yuri)}
-body.yuri-mode .hero-action{background:linear-gradient(135deg,var(--yuri),#c24dff);box-shadow:0 10px 26px rgba(255,122,198,.22)}
-body.yuri-mode input:focus,body.yuri-mode textarea:focus,body.yuri-mode select:focus{border-color:var(--yuri);box-shadow:0 0 0 3px rgba(255,122,198,.18)}
-body.yuri-mode .toggle input:checked~.toggle-track{background:var(--yuri)}
-body.yuri-mode .btn-primary{background:linear-gradient(135deg,var(--yuri),var(--yuri-d));box-shadow:0 0 18px rgba(255,122,198,.25);color:#2b0a1d}
-body.yuri-mode .card:hover{border-color:rgba(255,122,198,.28)}
-body.yuri-mode .stat-card:hover{border-color:rgba(255,122,198,.35);box-shadow:0 12px 28px rgba(255,122,198,.08)}
-body.yuri-mode .status-dot:not(.off){background:var(--yuri);box-shadow:0 0 6px var(--yuri)}
-body.yuri-mode .status-dot:not(.off){animation:yuriPulse 2.2s ease-in-out infinite}
-@keyframes yuriPulse{0%,100%{box-shadow:0 0 6px var(--yuri)}50%{box-shadow:0 0 14px var(--yuri),0 0 24px rgba(255,122,198,.25)}}
-.yuri-stat-icon{background:var(--yuri-soft)!important;color:var(--yuri)!important}
-.yuri-stat .stat-value{color:var(--yuri)}
-.yuri-modules-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:10px}
-.yuri-module-card{display:flex;gap:11px;align-items:flex-start;background:var(--surface-2);border:1px solid var(--border);border-radius:10px;padding:13px 14px;transition:border-color .15s ease,transform .15s ease}
-.yuri-module-card:hover{border-color:var(--yuri);transform:translateY(-2px)}
-.yuri-module-ico{width:32px;height:32px;border-radius:9px;display:grid;place-items:center;background:var(--yuri-soft);font-size:15px;flex:none}
-.yuri-module-body{flex:1;min-width:0}
-.yuri-module-body strong{display:block;font-size:13px;font-weight:600;margin-bottom:5px}
-.yuri-module-status{display:inline-flex;align-items:center;gap:5px;font-size:11px;color:var(--muted);font-weight:600}
-.yuri-module-status i{width:7px;height:7px;border-radius:50%;background:var(--muted);display:inline-block}
-.yuri-module-card.on .yuri-module-status{color:var(--yuri)}.yuri-module-card.on .yuri-module-status i{background:var(--yuri);box-shadow:0 0 6px var(--yuri)}
-.yuri-module-toggle{margin-left:auto}
-.flags-grid{display:grid;grid-template-columns:1fr 1fr;gap:0 28px;margin-top:2px}
-.flags-grid .toggle-row:nth-last-child(-n+2){border-bottom:none}
-@media(max-width:720px){.flags-grid{grid-template-columns:1fr}.flags-grid .toggle-row:nth-last-child(-n+2){border-bottom:1px solid var(--border)}.flags-grid .toggle-row:last-child{border-bottom:none}}
 </style>
 </head>
 <body>
@@ -240,8 +208,8 @@ body.yuri-mode .status-dot:not(.off){animation:yuriPulse 2.2s ease-in-out infini
 <div id="app-wrap" style="display:none;width:100%">
 <aside class="sidebar">
   <div class="sidebar-header">
-    <div class="bot-avatar" id="sb-bot-avatar">🤖</div>
-    <div class="bot-name" id="sb-bot-name">Abo</div>
+    <div class="bot-avatar">🤖</div>
+    <div class="bot-name">Abo</div>
     <div class="bot-status"><div class="status-dot"></div><span id="sb-guild">—</span></div>
   </div>
   <div class="bot-switcher">
@@ -376,23 +344,14 @@ body.yuri-mode .status-dot:not(.off){animation:yuriPulse 2.2s ease-in-out infini
 
     <!-- ═══ YURI: RESUMEN ═══ -->
     <div class="panel" id="panel-yuri-overview">
-      <div class="overview-hero">
-        <div><div class="eyebrow">YURI · NIVELES Y COMUNIDAD</div><div class="section-heading">Resumen</div><div class="section-sub">Actividad general de Yuri: niveles, XP, rachas y estado de la configuración.</div></div>
-      </div>
-      <div class="stats-row overview-stats">
-        <div class="stat-card community-stat yuri-stat"><div class="stat-icon yuri-stat-icon">🧑‍🤝‍🧑</div><div><div class="stat-label">Miembros con XP</div><div class="stat-value" id="yr-users">…</div></div></div>
-        <div class="stat-card community-stat yuri-stat"><div class="stat-icon yuri-stat-icon">⚡</div><div><div class="stat-label">Activos hoy</div><div class="stat-value" id="yr-active">…</div></div></div>
-        <div class="stat-card community-stat yuri-stat"><div class="stat-icon yuri-stat-icon">💬</div><div><div class="stat-label">XP por mensajes</div><div class="stat-value" id="yr-msgxp">…</div></div></div>
-        <div class="stat-card community-stat yuri-stat"><div class="stat-icon yuri-stat-icon">🎙️</div><div><div class="stat-label">XP por voz</div><div class="stat-value" id="yr-voicexp">…</div></div></div>
-      </div>
-      <div class="community-grid">
-        <div class="card compact-table-card"><div class="card-title">🏆 Ranking del servidor</div><div id="rm-ranking"></div></div>
-        <div class="card">
-          <div class="card-title">⚙️ Módulos de Yuri</div>
-          <div class="hint" style="margin-bottom:14px">Desactivar un módulo detiene sus eventos y comandos en este servidor. Los datos existentes no se eliminan.</div>
-          <div id="rm-modules" class="yuri-modules-grid"></div>
-          <div class="actions-bar"><button class="btn btn-primary" type="button" onclick="saveYuriModules()">Guardar módulos</button></div>
-        </div>
+      <div class="section-heading">Yuri · Resumen</div>
+      <div class="section-sub">Actividad general de Yuri: niveles, XP, rachas y estado de la configuración.</div>
+      <div class="card"><div class="card-title">📊 Actividad</div><div class="hint" id="rm-totals">Cargando…</div><div id="rm-ranking" style="margin-top:12px"></div></div>
+      <div class="card">
+        <div class="card-title">⚙️ Módulos de Yuri</div>
+        <div class="hint" style="margin-bottom:14px">Desactivar un módulo detiene sus eventos y comandos en este servidor. Los datos existentes no se eliminan.</div>
+        <div id="rm-modules"></div>
+        <div class="actions-bar"><button class="btn btn-primary" type="button" onclick="saveYuriModules()">Guardar módulos</button></div>
       </div>
     </div>
 
@@ -413,9 +372,9 @@ body.yuri-mode .status-dot:not(.off){animation:yuriPulse 2.2s ease-in-out infini
     <div class="panel" id="panel-yuri-social">
       <div class="section-heading">Yuri · Bienvenida y despedida</div><div class="section-sub">Configura los canales de los mensajes sociales de Yuri.</div>
       <div class="card"><div class="card-title">💬 Mensajes del servidor</div><div class="form-row"><div class="form-group"><label>Canal de bienvenida</label><select id="rm-welcome"></select></div><div class="form-group"><label>Canal de despedida</label><select id="rm-farewell"></select></div></div>
-        <div class="form-row"><div class="form-group"><label>Formato de bienvenida</label><select id="rm-welcome-mode"><option value="embed">Embed</option><option value="text">Mensaje tradicional</option></select></div><div class="form-group"><label>Color de bienvenida</label><div style="display:flex;gap:8px;align-items:center"><input type="color" id="rm-welcome-color-picker" value="#E91E63" oninput="yuriColorSync('rm-welcome-color','rm-welcome-color-picker','picker')" style="width:48px;height:36px;padding:2px;border-radius:6px;border:1px solid var(--border);background:var(--surface);cursor:pointer"><input id="rm-welcome-color" type="text" maxlength="7" placeholder="#E91E63" oninput="yuriColorSync('rm-welcome-color','rm-welcome-color-picker','text')" style="flex:1"></div></div></div>
+        <div class="form-row"><div class="form-group"><label>Formato de bienvenida</label><select id="rm-welcome-mode"><option value="embed">Embed</option><option value="text">Mensaje tradicional</option></select></div><div class="form-group"><label>Color de bienvenida</label><input id="rm-welcome-color" type="text" maxlength="7" placeholder="#E91E63"></div></div>
         <div class="form-group"><label>Título de bienvenida</label><input id="rm-welcome-title" maxlength="256" placeholder="Bienvenido, {user}"></div><div class="form-group"><label>Mensaje de bienvenida</label><textarea id="rm-welcome-message" maxlength="2000" placeholder="Llegaste a **{server}**."></textarea></div><div class="form-group"><label>Imagen de bienvenida (opcional)</label><input id="rm-welcome-image" type="url" maxlength="1000" placeholder="https://ejemplo.com/bienvenida.png"></div>
-        <div class="form-row"><div class="form-group"><label>Formato de despedida</label><select id="rm-farewell-mode"><option value="embed">Embed</option><option value="text">Mensaje tradicional</option></select></div><div class="form-group"><label>Color de despedida</label><div style="display:flex;gap:8px;align-items:center"><input type="color" id="rm-farewell-color-picker" value="#5865F2" oninput="yuriColorSync('rm-farewell-color','rm-farewell-color-picker','picker')" style="width:48px;height:36px;padding:2px;border-radius:6px;border:1px solid var(--border);background:var(--surface);cursor:pointer"><input id="rm-farewell-color" type="text" maxlength="7" placeholder="#5865F2" oninput="yuriColorSync('rm-farewell-color','rm-farewell-color-picker','text')" style="flex:1"></div></div></div>
+        <div class="form-row"><div class="form-group"><label>Formato de despedida</label><select id="rm-farewell-mode"><option value="embed">Embed</option><option value="text">Mensaje tradicional</option></select></div><div class="form-group"><label>Color de despedida</label><input id="rm-farewell-color" type="text" maxlength="7" placeholder="#5865F2"></div></div>
         <div class="form-group"><label>Título de despedida</label><input id="rm-farewell-title" maxlength="256" placeholder="Adiós, {user}"></div><div class="form-group"><label>Mensaje de despedida</label><textarea id="rm-farewell-message" maxlength="2000" placeholder="Esperamos verte de nuevo pronto."></textarea></div><div class="form-group"><label>Imagen de despedida (opcional)</label><input id="rm-farewell-image" type="url" maxlength="1000" placeholder="https://ejemplo.com/despedida.png"></div>
         <div class="hint">Variables disponibles en ambos mensajes: <code>{user}</code>, <code>{username}</code>, <code>{server}</code>, <code>{member_count}</code>, <code>{mention}</code>.</div><div class="actions-bar"><button class="btn btn-ghost" type="button" onclick="testYuriSocial('welcome')">Probar bienvenida</button><button class="btn btn-ghost" type="button" onclick="testYuriSocial('farewell')">Probar despedida</button><button class="btn btn-primary" type="button" onclick="saveYuriConfig()">Guardar</button></div></div>
     </div>
@@ -427,12 +386,12 @@ body.yuri-mode .status-dot:not(.off){animation:yuriPulse 2.2s ease-in-out infini
       <div class="card"><div class="card-title">🚀 Aviso de Boost</div>
         <div class="toggle-row"><div class="toggle-info"><strong>Activar módulo Boosts</strong><span>Yuri avisará cuando alguien empiece a impulsar el servidor.</span></div><label class="toggle"><input id="rb-enabled" type="checkbox"><span class="toggle-track"></span><span class="toggle-thumb"></span></label></div>
         <div class="form-group" style="margin-top:16px"><label>Canal de avisos</label><select id="rb-channel"></select><div class="hint">Yuri necesita ver el canal y tener permisos para enviar mensajes e insertar enlaces.</div></div>
-        <div class="form-row"><div class="form-group"><label>Formato</label><select id="rb-mode"><option value="embed">Embed</option><option value="text">Mensaje tradicional</option></select></div><div class="form-group"><label>Color del embed</label><div style="display:flex;gap:8px;align-items:center"><input type="color" id="rb-color-picker" value="#F47FFF" oninput="yuriColorSync('rb-color','rb-color-picker','picker')" style="width:48px;height:36px;padding:2px;border-radius:6px;border:1px solid var(--border);background:var(--surface);cursor:pointer"><input id="rb-color" type="text" maxlength="7" placeholder="#F47FFF" oninput="yuriColorSync('rb-color','rb-color-picker','text')" style="flex:1"></div></div></div>
+        <div class="form-row"><div class="form-group"><label>Formato</label><select id="rb-mode"><option value="embed">Embed</option><option value="text">Mensaje tradicional</option></select></div><div class="form-group"><label>Color del embed</label><input id="rb-color" type="text" maxlength="7" placeholder="#F47FFF"></div></div>
         <div class="form-group"><label>Título</label><input id="rb-title" maxlength="256" placeholder="¡Gracias por impulsar {server}!"></div>
         <div class="form-group"><label>Mensaje</label><textarea id="rb-message" maxlength="2000" placeholder="¡Gracias {user} por impulsar **{server}**!"></textarea></div>
         <div class="form-row"><div class="form-group"><label>Imagen grande (opcional)</label><input id="rb-image" type="url" maxlength="1000" placeholder="https://ejemplo.com/boost.gif"></div><div class="form-group"><label>Miniatura (opcional)</label><input id="rb-thumbnail" type="url" maxlength="1000" placeholder="https://ejemplo.com/icono.png"></div></div>
         <div class="form-group"><label>Pie del embed</label><input id="rb-footer" maxlength="2048" placeholder="Boosts del servidor: {boost_count}"></div>
-        <div class="toggle-row"><div class="toggle-info"><strong>Mostrar fecha y hora</strong><span>Añade la marca de tiempo al pie del embed de boost.</span></div><label class="toggle"><input id="rb-timestamp" type="checkbox"><span class="toggle-track"></span><span class="toggle-thumb"></span></label></div>
+        <label><input id="rb-timestamp" type="checkbox"> Mostrar fecha y hora</label>
         <div class="hint" style="margin-top:12px">Variables: <code>{user}</code>, <code>{username}</code>, <code>{server}</code>, <code>{member_count}</code>, <code>{mention}</code>, <code>{boost_count}</code>, <code>{boost_level}</code>, <code>{newline}</code>.</div>
         <div class="actions-bar"><button class="btn btn-ghost" type="button" onclick="testYuriBoosts()">Probar Boost</button><button class="btn btn-primary" type="button" onclick="saveYuriBoosts()">Guardar Boosts</button></div>
       </div>
@@ -452,14 +411,7 @@ body.yuri-mode .status-dot:not(.off){animation:yuriPulse 2.2s ease-in-out infini
       </div><div class="form-row">
         <div class="form-group"><label>Longitud mínima del mensaje</label><input id="rm-min-message-length" type="number" min="0" max="1000"></div>
         <div class="form-group"><label>Mensaje de subida de nivel</label><input id="rm-levelup-message" maxlength="500" placeholder="✨ {user} subió al nivel **{level}**."><div class="hint">Variables: {user}, {level}, {server}.</div></div>
-      </div><div class="flags-grid">
-        <div class="toggle-row"><div class="toggle-info"><strong>XP por mensajes</strong></div><label class="toggle"><input id="rm-messages-enabled" type="checkbox"><span class="toggle-track"></span><span class="toggle-thumb"></span></label></div>
-        <div class="toggle-row"><div class="toggle-info"><strong>XP por voz</strong></div><label class="toggle"><input id="rm-voice-enabled" type="checkbox"><span class="toggle-track"></span><span class="toggle-thumb"></span></label></div>
-        <div class="toggle-row"><div class="toggle-info"><strong>No dar XP estando solo en voz</strong></div><label class="toggle"><input id="rm-no-solo-voice" type="checkbox"><span class="toggle-track"></span><span class="toggle-thumb"></span></label></div>
-        <div class="toggle-row"><div class="toggle-info"><strong>Ignorar silenciados/ensordecidos</strong></div><label class="toggle"><input id="rm-ignore-deafened" type="checkbox"><span class="toggle-track"></span><span class="toggle-thumb"></span></label></div>
-        <div class="toggle-row"><div class="toggle-info"><strong>Mencionar al subir de nivel</strong></div><label class="toggle"><input id="rm-mention-user" type="checkbox"><span class="toggle-track"></span><span class="toggle-thumb"></span></label></div>
-        <div class="toggle-row"><div class="toggle-info"><strong>Acumular roles de recompensa</strong></div><label class="toggle"><input id="rm-stack-rewards" type="checkbox"><span class="toggle-track"></span><span class="toggle-thumb"></span></label></div>
-      </div>
+      </div><div class="form-row"><label><input id="rm-messages-enabled" type="checkbox"> XP por mensajes</label><label><input id="rm-voice-enabled" type="checkbox"> XP por voz</label><label><input id="rm-no-solo-voice" type="checkbox"> No dar XP estando solo en voz</label><label><input id="rm-ignore-deafened" type="checkbox"> Ignorar silenciados/ensordecidos</label><label><input id="rm-mention-user" type="checkbox"> Mencionar al subir de nivel</label><label><input id="rm-stack-rewards" type="checkbox"> Acumular roles de recompensa</label></div>
       <div class="actions-bar"><button class="btn btn-primary" type="button" onclick="saveYuriConfig()">Guardar configuración de XP</button></div></div>
       <div class="card"><div class="card-title">🏅 Recompensas por nivel</div><div class="form-row"><div class="form-group"><label>Nivel</label><input id="rm-reward-level" type="number" min="1" max="500"></div><div class="form-group"><label>Rol</label><select id="rm-reward-role"></select></div><div class="form-group" style="align-self:flex-end"><label style="display:flex;gap:6px;align-items:center"><input type="checkbox" id="rm-reward-announce" checked> Anunciar</label></div><div class="form-group" style="align-self:flex-end"><button class="btn btn-primary" type="button" onclick="saveYuriReward()">Añadir</button></div></div><div id="rm-rewards"></div></div>
       <div class="card"><div class="card-title">📣 Anuncios de nivel</div><div class="form-group"><label>Canal de anuncios</label><select id="rm-levelup-channel"></select><div class="hint">Si eliges un canal, todos los anuncios de subida de nivel irán allí. Si lo dejas vacío, se publicarán donde se ganó la XP.</div></div><div class="actions-bar"><button class="btn btn-primary" type="button" onclick="saveYuriConfig()">Guardar canal de anuncios</button></div></div>
@@ -471,7 +423,7 @@ body.yuri-mode .status-dot:not(.off){animation:yuriPulse 2.2s ease-in-out infini
       <div class="card"><div class="card-title">🏆 Ranking semanal</div><div class="form-row">
         <div class="form-group"><label>Canal</label><select id="rx-channel"></select></div>
         <div class="form-group"><label>Rol para el ganador (opcional)</label><select id="rx-weekly-role"></select></div></div>
-        <div class="toggle-row"><div class="toggle-info"><strong>Publicar ranking semanal</strong><span>Cada lunes se publica el top de la semana anterior.</span></div><label class="toggle"><input id="rx-enabled" type="checkbox"><span class="toggle-track"></span><span class="toggle-thumb"></span></label></div>
+        <div class="form-row"><label><input id="rx-enabled" type="checkbox"> Publicar cada lunes el top de la semana anterior</label></div>
         <div class="actions-bar"><button class="btn btn-primary" type="button" onclick="saveYuriExtra('weekly')">Guardar ranking semanal</button></div></div>
       <div class="card"><div class="card-title">🏅 Logros</div><div class="form-row">
         <div class="form-group"><label>Nombre</label><input id="rx-name" maxlength="24" placeholder="Noctámbulo"></div>
@@ -804,6 +756,11 @@ body.yuri-mode .status-dot:not(.off){animation:yuriPulse 2.2s ease-in-out infini
         <div id="moty-results"><div class="empty"><div class="spinner"></div></div></div>
       </div>
       <div class="card">
+        <div class="card-title">🏆 Ganadores por categoría</div>
+        <div class="hint">Aquí se muestran de forma resumida los ganadores de cada categoría. Los empates aparecen juntos y un resultado solo se considera oficial cuando la votación terminó.</div>
+        <div id="moty-winners"><div class="empty"><div class="spinner"></div></div></div>
+      </div>
+      <div class="card">
         <div class="card-title">Cómo funciona</div>
         <div class="hint" style="font-size:13px;line-height:1.7;color:var(--text)">Durante las nominaciones, cada persona pulsa <b>Nominar</b> y selecciona un miembro real mediante el selector privado de Discord. Al terminar, Abo publica un mensaje de buena suerte generado por IA. Hay tres categorías: <b>Más amigable</b>, <b>El más funable del servidor</b> y <b>MEJOR MIEMBRO DEL SERVIDOR</b>. Las tres categorías aparecen juntas en un único panel Components V2 y cada persona puede nominar una vez en cada una. Después Abo abre un único panel de votación con los finalistas de cada categoría (el top configurado, incluyendo empates en el último lugar); cada usuario puede votar una vez por categoría y cambiar su selección mientras la votación siga abierta. El dashboard actualiza los totales automáticamente.</div>
       </div>
@@ -1004,9 +961,6 @@ function show(panel, btn){
 
 function switchBot(bot, btn){
   const isYuri = bot === 'yuri';
-  document.body.classList.toggle('yuri-mode', isYuri);
-  document.getElementById('sb-bot-avatar').textContent = isYuri ? '👧' : '🤖';
-  document.getElementById('sb-bot-name').textContent = isYuri ? 'Yuri' : 'Abo';
   document.querySelectorAll('.sidebar nav .nav-item').forEach(item=>{
     item.style.display = isYuri
       ? (item.classList.contains('yuri-nav') ? 'flex' : 'none')
@@ -1272,6 +1226,7 @@ function loadMoty(){
     } else {status.textContent='Sin iniciar';status.className='tag tag-closed';start.disabled=false;start.textContent='INICIAR MOTY';stop.style.display='none';}
     motyPreviewEvent=active||null;
     renderMotyResults(d.events||[]);
+    renderMotyWinners(d.events||[]);
     updateMotyPreview();
   }).catch(e=>toast(e.message||'No se pudo cargar MOTY','error'));
 }
@@ -1319,6 +1274,39 @@ function motyUserCell(item){
 }
 function motyBadge(text,bg,color){
   return ` <span class="badge" style="background:${bg};color:${color}">${text}</span>`;
+}
+function renderMotyWinners(events){
+  const el=document.getElementById('moty-winners');
+  if(!el)return;
+  const completed=(events||[]).filter(ev=>ev.status==='finished'||ev.voting_closed);
+  if(!completed.length){
+    el.innerHTML='<div class="empty">Todavía no hay una votación de MOTY terminada.</div>';
+    return;
+  }
+  el.innerHTML=completed.map(ev=>{
+    const cats=MOTY_CATEGORIES.map(([key,name])=>{
+      const rows=(ev.candidates||[])
+        .filter(c=>(c.category||'mejor_miembro')===key && c.winner)
+        .sort((a,b)=>Number(b.vote_count||0)-Number(a.vote_count||0));
+      return {key,name,rows};
+    });
+    const hasWinner=cats.some(cat=>cat.rows.length);
+    const eventLabel=`MOTY #${esc(ev.id)}${ev.is_test?' <span class="badge">PRUEBA</span>':''}`;
+    const statusLabel=ev.status==='cancelled'?'Cancelado':'Resultado oficial';
+    const body=cats.map(cat=>{
+      if(!cat.rows.length){
+        return `<div style="padding:14px;border:1px solid var(--border);border-radius:10px;background:rgba(255,255,255,.02)"><strong>${esc(cat.name)}</strong><div class="hint" style="margin-top:6px">Sin ganador registrado.</div></div>`;
+      }
+      const total=(ev.candidates||[]).filter(c=>(c.category||'mejor_miembro')===cat.key).reduce((sum,c)=>sum+Number(c.vote_count||0),0);
+      const people=cat.rows.map(w=>{
+        const votes=Number(w.vote_count||0);
+        const pct=total?Math.round(votes*1000/total)/10:0;
+        return `<div style="display:flex;align-items:center;gap:12px;padding:12px 0;border-top:1px solid var(--border)">${w.avatar?`<img src="${esc(w.avatar)}" alt="" style="width:42px;height:42px;border-radius:50%;object-fit:cover">`:'<div style="width:42px;height:42px;border-radius:50%;display:grid;place-items:center;background:rgba(254,222,92,.18);font-size:21px">🏆</div>'}<div style="min-width:0;flex:1"><strong>${esc(w.user_name||'Usuario desconocido')}</strong><br><code>${esc(w.nominee_id)}</code></div><div style="text-align:right;white-space:nowrap"><strong style="color:var(--yellow)">${votes} voto${votes===1?'':'s'}</strong><br><span class="hint">${pct}% del total</span></div></div>`;
+      }).join('');
+      return `<div style="padding:14px;border:1px solid rgba(254,222,92,.28);border-radius:10px;background:linear-gradient(135deg,rgba(254,222,92,.10),rgba(255,255,255,.02))"><strong>🏆 ${esc(cat.name)}</strong>${people}</div>`;
+    }).join('');
+    return `<div style="margin:14px 0 22px"><div style="display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;align-items:center;margin-bottom:10px"><strong>${eventLabel}</strong><span class="tag tag-${ev.status==='cancelled'?'closed':'open'}">${statusLabel}</span></div>${hasWinner?`<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px">${body}</div>`:'<div class="empty">La votación terminó, pero no se registraron votos suficientes para declarar ganadores.</div>'}</div>`;
+  }).join('');
 }
 function renderMotyResults(events){
   const el=document.getElementById('moty-results');
@@ -1924,13 +1912,6 @@ function getVal(id){ return document.getElementById(id)?.value||''; }
 function setVal(id, v){ const el=document.getElementById(id); if(el) el.value=v; }
 function getCheck(id){ return document.getElementById(id)?.checked||false; }
 function setCheck(id, v){ const el=document.getElementById(id); if(el) el.checked=v; }
-function setColorPair(id, v){ setVal(id, v); const p=document.getElementById(id+'-picker'); if(p && /^#[0-9a-fA-F]{6}$/i.test(v)) p.value=v; }
-function yuriColorSync(textId, pickerId, src){
-  const t=document.getElementById(textId), p=document.getElementById(pickerId);
-  if(!t||!p) return;
-  if(src==='picker'){ t.value=p.value; t.dispatchEvent(new Event('input',{bubbles:true})); }
-  else if(/^#[0-9a-fA-F]{6}$/i.test(t.value)) p.value=t.value;
-}
 function esc(s){ return String(s??'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/\"/g,'&quot;').replace(/'/g,'&#39;'); }
 function uptimeText(value){ if(!value)return '—'; const ms=Math.max(0,Date.now()-new Date(value).getTime()), sec=Math.floor(ms/1000), d=Math.floor(sec/86400), h=Math.floor(sec%86400/3600), m=Math.floor(sec%3600/60); return `${d?d+'d ':''}${h}h ${m}m`; }
 function fmtDate(iso){
@@ -2006,8 +1987,8 @@ async function loadYuri(){
     document.getElementById('rm-welcome').innerHTML=yuriChannelOptions(text,c.welcome_channel_id);
     document.getElementById('rm-farewell').innerHTML=yuriChannelOptions(text,c.farewell_channel_id);
     document.getElementById('rm-levelup-channel').innerHTML=yuriChannelOptions(YURI_TEXT,c.levelup_channel_id,'— Canal actual —','#');
-    const bc=boosts.config||{}; document.getElementById('rb-channel').innerHTML=yuriChannelOptions(text,bc.channel_id,'— Selecciona un canal —'); setCheck('rb-enabled',bc.enabled===true); setVal('rb-mode',bc.mode||'embed'); setColorPair('rb-color',bc.color||'#F47FFF'); setVal('rb-title',bc.title||'¡Gracias por impulsar {server}!'); setVal('rb-message',bc.message||'¡Gracias {user} por impulsar **{server}**!'); setVal('rb-image',bc.image_url||''); setVal('rb-thumbnail',bc.thumbnail_url||''); setVal('rb-footer',bc.footer||'Boosts del servidor: {boost_count}'); setCheck('rb-timestamp',bc.timestamp!==false);
-    setVal('rm-welcome-mode',c.welcome_mode||'embed'); setVal('rm-welcome-title',c.welcome_title||'Bienvenido, {user}'); setVal('rm-welcome-message',c.welcome_message||'Llegaste a **{server}**.'); setVal('rm-welcome-image',c.welcome_image_url||''); setColorPair('rm-welcome-color',c.welcome_color||'#E91E63'); setVal('rm-farewell-mode',c.farewell_mode||'embed'); setVal('rm-farewell-title',c.farewell_title||'Adiós, {user}'); setVal('rm-farewell-message',c.farewell_message||'Esperamos verte de nuevo pronto.'); setVal('rm-farewell-image',c.farewell_image_url||''); setColorPair('rm-farewell-color',c.farewell_color||'#5865F2');
+    const bc=boosts.config||{}; document.getElementById('rb-channel').innerHTML=yuriChannelOptions(text,bc.channel_id,'— Selecciona un canal —'); setCheck('rb-enabled',bc.enabled===true); setVal('rb-mode',bc.mode||'embed'); setVal('rb-color',bc.color||'#F47FFF'); setVal('rb-title',bc.title||'¡Gracias por impulsar {server}!'); setVal('rb-message',bc.message||'¡Gracias {user} por impulsar **{server}**!'); setVal('rb-image',bc.image_url||''); setVal('rb-thumbnail',bc.thumbnail_url||''); setVal('rb-footer',bc.footer||'Boosts del servidor: {boost_count}'); setCheck('rb-timestamp',bc.timestamp!==false);
+    setVal('rm-welcome-mode',c.welcome_mode||'embed'); setVal('rm-welcome-title',c.welcome_title||'Bienvenido, {user}'); setVal('rm-welcome-message',c.welcome_message||'Llegaste a **{server}**.'); setVal('rm-welcome-image',c.welcome_image_url||''); setVal('rm-welcome-color',c.welcome_color||'#E91E63'); setVal('rm-farewell-mode',c.farewell_mode||'embed'); setVal('rm-farewell-title',c.farewell_title||'Adiós, {user}'); setVal('rm-farewell-message',c.farewell_message||'Esperamos verte de nuevo pronto.'); setVal('rm-farewell-image',c.farewell_image_url||''); setVal('rm-farewell-color',c.farewell_color||'#5865F2');
     const excl=new Set(excluded.excluded_channel_ids||[]);
     const all=[...cats.map(x=>({...x,name:'📁 '+x.name})),...text,...YURI_VOICE];
     document.getElementById('rm-excluded').innerHTML=all.map(x=>`<option value="${esc(x.id)}" ${excl.has(String(x.id))?'selected':''}>${x.category?esc(x.category)+' · ':''}${esc(x.name)}</option>`).join('');
@@ -2019,14 +2000,10 @@ async function loadYuri(){
     window.YURI_ROLES=Object.fromEntries((roles.roles||[]).map(r=>[String(r.id),r.name]));
     document.getElementById('rm-reward-role').innerHTML='<option value="">— Selecciona un rol —</option>'+(roles.roles||[]).map(r=>`<option value="${esc(r.id)}">${esc(r.name)}</option>`).join('');
     const t=data.totals||{};
-    document.getElementById('yr-users').textContent=Number(t.users||0).toLocaleString();
-    document.getElementById('yr-active').textContent=Number(t.active_today||0).toLocaleString();
-    document.getElementById('yr-msgxp').textContent=Number(t.message_xp||0).toLocaleString();
-    document.getElementById('yr-voicexp').textContent=Number(t.voice_xp||0).toLocaleString();
+    document.getElementById('rm-totals').textContent=`Miembros con XP: ${t.users||0} · Activos hoy: ${t.active_today||0} · XP por mensajes: ${Number(t.message_xp||0).toLocaleString()} · XP por voz: ${Number(t.voice_xp||0).toLocaleString()}`;
     document.getElementById('rm-ranking').innerHTML=(data.ranking||[]).length?`<table class="tbl" style="width:100%"><thead><tr><th>#</th><th>Usuario</th><th>Nivel</th><th>XP</th><th>Racha</th></tr></thead><tbody>${data.ranking.map((r,i)=>`<tr><td>${i+1}</td><td>${usr(r.user_id)}</td><td>${r.level}</td><td>${Number(r.xp).toLocaleString()}</td><td>🔥 ${r.streak}</td></tr>`).join('')}</tbody></table>`:'<div class="empty">Todavía no hay XP registrada.</div>';
     document.getElementById('rm-rewards').innerHTML=rewards.length?rewards.map(r=>`<div class="feed-item" style="display:flex;justify-content:space-between;align-items:center"><div>Nivel <b>${r.level}</b> → ${esc((window.YURI_ROLES||{})[String(r.role_id)]||('Rol '+r.role_id))} ${r.announce?'':'· sin anuncio'}</div><button class="btn btn-danger btn-sm" type="button" onclick="deleteYuriReward(${r.level})">Eliminar</button></div>`).join(''):'<div class="empty">Sin recompensas configuradas.</div>';
-    const YURI_MODULE_ICONS={levels:'🏅',rooms:'🎙️',welcome:'💬',boosts:'🚀'};
-    document.getElementById('rm-modules').innerHTML=(modules.modules||[]).map(m=>`<div class="yuri-module-card ${m.enabled?'on':''}"><div class="yuri-module-ico">${YURI_MODULE_ICONS[m.key]||'🧩'}</div><div class="yuri-module-body"><strong>${esc(m.name)}</strong><span class="yuri-module-status"><i></i>${m.enabled?'Activo':'Desactivado'}</span></div><label class="toggle yuri-module-toggle"><input type="checkbox" data-yuri-module="${esc(m.key)}" ${m.enabled?'checked':''} onchange="this.closest('.yuri-module-card').classList.toggle('on',this.checked);this.closest('.yuri-module-card').querySelector('.yuri-module-status').innerHTML='<i></i>'+(this.checked?'Activo':'Desactivado')"><span class="toggle-track"></span><span class="toggle-thumb"></span></label></div>`).join('');
+    document.getElementById('rm-modules').innerHTML=(modules.modules||[]).map(m=>`<div class="toggle-row"><div class="toggle-info"><strong>${esc(m.name)}</strong><span>${m.enabled?'Activo':'Desactivado'}</span></div><label class="toggle"><input type="checkbox" data-yuri-module="${esc(m.key)}" ${m.enabled?'checked':''}><span class="toggle-track"></span><span class="toggle-thumb"></span></label></div>`).join('');
     YURI_READY=true;
     updateYuriPreviews();
     loadYuriExtras();
